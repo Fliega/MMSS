@@ -1,0 +1,56 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+    @copyright  2026 Fliega {@link https://github.com/Fliega}
+    @author     Fliega
+    @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+}}
+{{!
+    @template local_courseforge/template_list
+
+    Prompt Library.
+
+    Example context (json):
+    {
+        "hasrows": true, "addurl": "#",
+        "rows": [{"name": "Lab report rubric", "category": "Life Sciences", "model": "Bloom's taxonomy",
+                  "visibility": "Shared with all authors", "usage": 12, "editurl": "#", "deleteurl": "#"}]
+    }
+}}
+<div class="lcf-templates">
+    <p>{{#str}} promptlibrary_intro, local_courseforge {{/str}}</p>
+    <a class="btn btn-primary mb-3" href="{{addurl}}">{{#str}} addtemplate, local_courseforge {{/str}}</a>
+    {{#hasrows}}
+    <table class="table table-sm generaltable">
+        <thead><tr>
+            <th scope="col">{{#str}} templatename, local_courseforge {{/str}}</th>
+            <th scope="col">{{#str}} templatecategory, local_courseforge {{/str}}</th>
+            <th scope="col">{{#str}} pedagogymodel, local_courseforge {{/str}}</th>
+            <th scope="col">{{#str}} visibility, local_courseforge {{/str}}</th>
+            <th scope="col" class="text-end">{{#str}} usage, local_courseforge {{/str}}</th>
+            <th scope="col"><span class="visually-hidden">{{#str}} actions {{/str}}</span></th>
+        </tr></thead>
+        <tbody>
+        {{#rows}}
+            <tr><td>{{name}}</td><td>{{category}}</td><td>{{model}}</td><td>{{visibility}}</td><td class="text-end">{{usage}}</td>
+                <td class="text-end text-nowrap">{{#editurl}}<a class="btn btn-sm btn-outline-secondary" href="{{editurl}}">{{#str}} edit {{/str}}</a>{{/editurl}}
+                {{#deleteurl}}<a class="btn btn-sm btn-outline-danger" href="{{deleteurl}}">{{#str}} delete {{/str}}</a>{{/deleteurl}}</td></tr>
+        {{/rows}}
+        </tbody>
+    </table>
+    {{/hasrows}}
+    {{^hasrows}}<p class="text-body-secondary">{{#str}} notemplates, local_courseforge {{/str}}</p>{{/hasrows}}
+</div>

@@ -1,0 +1,167 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Tests for allowances, the audit ledger and AI orchestration.
+ *
+ * @package    local_courseforge
+ * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @author     Fliega
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+namespace local_courseforge;
+
+use core_ai\aiactions\responses\response_generate_text;
+
+/**
+ * Tests for budget_manager, audit_ledger and ai_orchestrator.
+ *
+ * @package    local_courseforge
+ */
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\budget_manager::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\audit_ledger::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\ai_orchestrator::class)]
+final class governance_test extends \advanced_testcase {
+    /**
+     * The ledger chain detects tampering and survives privacy rechaining.
+     */
+    public function test_ledger_chain(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $a = audit_ledger::append(['userid' => 5, 'costamount' => 0.12]);
+        $b = audit_ledger::append(['userid' => 6, 'costamount' => 0.30]);
+        audit_ledger::append(['userid' => 5, 'costamount' => 0.01]);
+        $this->assertSame($a->rowhash, $b->prevhash);
+        $this->assertSame(['checked' => 3, 'brokenid' => null], audit_ledger::verify());
+
+        $DB->set_field('local_courseforge_audit', 'costamount', 0.01, ['id' => $b->id]);
+        $this->assertSame((int)$b->id, audit_ledger::verify()['brokenid']);
+
+        $DB->set_field('local_courseforge_audit', 'costamount', 0.30, ['id' => $b->id]);
+        $DB->set_field('local_courseforge_audit', 'userid', 0, ['userid' => 5]);
+        audit_ledger::rechain((int)$a->id);
+        $this->assertNull(audit_ledger::verify()['brokenid']);
+    }
+
+    /**
+     * Role allowances are enforced and spend is tracked.
+     */
+    public function test_allowance(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $context = \context_course::instance($course->id);
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+
+        $allowance = budget_manager::get_allowance((int)$teacher->id, $context);
+        $this->assertEquals(15.0, $allowance['cap']);
+        try {
+            budget_manager::assert_within_allowance((int)$student->id, $context);
+            $this->fail('Students are blocked by default');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('error:aiblocked', $e->errorcode);
+        }
+
+        set_config('costperkprompt', 1, 'local_courseforge');
+        set_config('costperkcompletion', 1, 'local_courseforge');
+        budget_manager::record_usage(
+            (int)$teacher->id,
+            $context,
+            'local_gradeflow',
+            'feedback',
+            ['prompttokens' => 10000, 'completiontokens' => 4000]
+        );
+        $this->assertEquals(14.0, budget_manager::spent_today((int)$teacher->id));
+        $this->expectException(\moodle_exception::class);
+        budget_manager::assert_within_allowance((int)$teacher->id, $context, 2.0);
+    }
+
+    /**
+     * Quota form saving.
+     */
+    public function test_quota_manager(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $roleid = (int)$DB->get_field('role', 'id', ['shortname' => 'teacher']);
+        $sink = $this->redirectEvents();
+        $changed = quota_manager::save([$roleid => '7.5'], [$roleid => 10], [$roleid => 0]);
+        $this->assertSame(1, $changed);
+        $this->assertCount(1, $sink->get_events());
+        $q = $DB->get_record('local_courseforge_quotas', ['roleid' => $roleid]);
+        $this->assertEquals(7.5, $q->dailycostcap);
+        $this->assertEquals(0, $q->allowexternalai);
+    }
+
+    /**
+     * Generation goes through the AI manager, redacts personal data and writes the ledger.
+     */
+    public function test_generate_with_mocked_ai(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $this->setUser($teacher);
+        $context = \context_course::instance($course->id);
+
+        $doc = $this->getDataGenerator()->get_plugin_generator('local_courseforge')->sample_document();
+        $response = new response_generate_text(success: true);
+        $fence = str_repeat(chr(96), 3);
+        $response->set_response_data(['generatedcontent' => $fence . "json\n" . json_encode($doc) . "\n" . $fence,
+            'prompttokens' => 1200, 'completiontokens' => 800, 'model' => 'test-model']);
+        if ((new \ReflectionMethod(\core_ai\manager::class, 'is_action_available'))->isStatic()) {
+            $this->markTestSkipped('Moodle 4.5 has static AI manager methods that cannot be mocked.');
+        }
+        $manager = $this->createMock(\core_ai\manager::class);
+        $manager->method('is_action_available')->willReturn(true);
+        $manager->method('get_providers_for_actions')->willReturn([]);
+        $manager->expects($this->once())->method('process_action')
+            ->with($this->callback(fn($action) => !str_contains(
+                $action->get_configuration('prompttext'),
+                'lena@example.ch'
+            )))
+            ->willReturn($response);
+        \core\di::set(\core_ai\manager::class, $manager);
+        \core_ai\manager::user_policy_accepted((int)$teacher->id, $context->id);
+
+        $bp = $this->getDataGenerator()->get_plugin_generator('local_courseforge')->create_blueprint(
+            ['courseid' => $course->id, 'document' => []]
+        );
+        $DB->set_field('local_courseforge_blueprints', 'instructions', 'Ask lena@example.ch', ['id' => $bp->id]);
+        $sink = $this->redirectEvents();
+        $updated = blueprint_manager::generate(blueprint_manager::get($bp->id), (int)$teacher->id);
+        $this->assertNotNull(blueprint_manager::document($updated));
+        $this->assertCount(1, array_filter($sink->get_events(), fn($e) => $e instanceof event\blueprint_generated));
+        $row = $DB->get_record('local_courseforge_audit', ['blueprintid' => $bp->id]);
+        $this->assertSame('test-model', $row->modelname);
+        $this->assertEquals(2000, $row->prompttokens + $row->completiontokens);
+    }
+
+    /**
+     * Without AI the orchestrator refuses with a clear error.
+     */
+    public function test_no_ai(): void {
+        $this->resetAfterTest();
+        if (!(new \ReflectionMethod(\core_ai\manager::class, 'is_action_available'))->isStatic()) {
+            $manager = $this->createMock(\core_ai\manager::class);
+            $manager->method('is_action_available')->willReturn(false);
+            \core\di::set(\core_ai\manager::class, $manager);
+        }
+        $this->expectExceptionMessage(get_string('error:noai', 'local_courseforge'));
+        ai_orchestrator::generate(\context_system::instance(), 2, 'x', 'y');
+    }
+}

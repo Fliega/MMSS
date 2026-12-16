@@ -1,0 +1,59 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+    @copyright  2026 Fliega {@link https://github.com/Fliega}
+    @author     Fliega
+    @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+}}
+{{!
+    @template local_courseforge/forge_summary
+
+    What a forge run created, with links into the course and the other suite plugins.
+
+    Example context (json):
+    {
+        "sections": 4, "questions": 22, "courseurl": "#", "bankurl": "#", "pulseboardurl": "#",
+        "gradeflowavailable": true, "pulseboardavailable": true, "hasactivities": true, "hasbloom": true,
+        "activities": [{"name": "Lab report 1", "type": "Assignment", "url": "#", "gradeflowurl": "#"}],
+        "bloom": [{"level": "Analyse", "count": 6}]
+    }
+}}
+<section class="card border-success mb-3 lcf-summary" aria-labelledby="lcf-summary-heading">
+    <div class="card-body">
+        <h3 class="h6 text-success" id="lcf-summary-heading">{{#str}} forgedsummary, local_courseforge, {"sections": {{sections}}, "questions": {{questions}}} {{/str}}</h3>
+        {{#hasactivities}}
+        <ul class="list-unstyled mb-2">
+            {{#activities}}
+            <li class="d-flex flex-wrap gap-2 align-items-center mb-1">
+                <span class="badge text-bg-light">{{type}}</span><a href="{{url}}">{{name}}</a>
+                {{#gradeflowurl}}<a class="btn btn-sm btn-outline-primary" href="{{gradeflowurl}}">{{#str}} openingradeflow, local_courseforge {{/str}}</a>{{/gradeflowurl}}
+            </li>
+            {{/activities}}
+        </ul>
+        {{/hasactivities}}
+        {{#hasbloom}}
+        <p class="small mb-2">{{#str}} bloomcoverage, local_courseforge {{/str}}:
+            {{#bloom}}<span class="badge text-bg-info me-1">{{level}}: {{count}}</span>{{/bloom}}</p>
+        {{/hasbloom}}
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-sm btn-secondary" href="{{courseurl}}">{{#str}} gotocourse, local_courseforge {{/str}}</a>
+            {{#bankurl}}<a class="btn btn-sm btn-outline-secondary" href="{{bankurl}}">{{#str}} questionbank, question {{/str}}</a>{{/bankurl}}
+            {{#pulseboardavailable}}<a class="btn btn-sm btn-outline-primary" href="{{pulseboardurl}}">{{#str}} viewinpulseboard, local_courseforge {{/str}}</a>{{/pulseboardavailable}}
+        </div>
+        {{^gradeflowavailable}}<p class="small text-body-secondary mt-2 mb-0">{{#str}} tipgradeflow, local_courseforge {{/str}}</p>{{/gradeflowavailable}}
+        {{^pulseboardavailable}}<p class="small text-body-secondary mb-0">{{#str}} tippulseboard, local_courseforge {{/str}}</p>{{/pulseboardavailable}}
+    </div>
+</section>

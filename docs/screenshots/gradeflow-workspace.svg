@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" font-family="-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14">
+<title>GradeFlow grading workspace</title>
+<rect width="1280" height="800" fill="#f8f9fa"/>
+<rect width="1280" height="60" fill="#fff"/><line x1="0" y1="60" x2="1280" y2="60" stroke="#dee2e6"/>
+<rect x="24" y="18" width="24" height="24" rx="5" fill="#1d2125"/><text x="58" y="36" font-weight="600" fill="#1d2125">Campus Online</text>
+<text x="200" y="36" fill="#1d2125">Home</text><text x="260" y="36" fill="#1d2125">Dashboard</text>
+<text x="350" y="36" fill="#1d2125" font-weight="600">My courses</text><rect x="350" y="56" width="74" height="4" fill="#0f6cbf"/>
+<text x="450" y="36" fill="#1d2125">Site administration</text>
+<circle cx="1200" cy="30" r="16" fill="#e9ecef"/><text x="1189" y="35" font-size="12" fill="#495057">PK</text>
+<text x="40" y="100" font-size="24" fill="#1d2125" font-weight="bold" text-anchor="start">Advanced Networking</text>
+<text x="40" y="140" font-size="14" fill="#495057" font-weight="normal" text-anchor="start">Course</text>
+<text x="113.6" y="140" font-size="14" fill="#495057" font-weight="normal" text-anchor="start">Settings</text>
+<text x="202.39999999999998" y="140" font-size="14" fill="#495057" font-weight="normal" text-anchor="start">Participants</text>
+<text x="321.59999999999997" y="140" font-size="14" fill="#495057" font-weight="normal" text-anchor="start">Grades</text>
+<text x="395.19999999999993" y="140" font-size="14" fill="#495057" font-weight="normal" text-anchor="start">Reports</text>
+<text x="476.3999999999999" y="140" font-size="14" fill="#495057" font-weight="normal" text-anchor="start">CourseForge</text>
+<text x="587.9999999999999" y="140" font-size="14" fill="#1d2125" font-weight="600" text-anchor="start">GradeFlow</text>
+<rect x="587.9999999999999" y="150" width="68.39999999999999" height="3" fill="#0f6cbf"/>
+<text x="684.3999999999999" y="140" font-size="14" fill="#495057" font-weight="normal" text-anchor="start">PulseBoard</text>
+<line x1="40" y1="153" x2="1240" y2="153" stroke="#dee2e6"/>
+<text x="40" y="190" font-size="20" fill="#1d2125" font-weight="600" text-anchor="start">Lab report: OSPF area design</text>
+<rect x="330" y="175" width="150.6" height="18" rx="4" fill="#008196"/>
+<text x="336" y="188" font-size="11.5" fill="#fff" font-weight="600" text-anchor="start">Anonymous submissions</text>
+<text x="780" y="190" font-size="13" fill="#6a737b" font-weight="normal" text-anchor="start">41 of 64 graded</text>
+<rect x="900" y="172" width="34" height="32" rx="5" fill="#fff" stroke="#6a737b"/>
+<text x="917.0" y="193" font-size="13.5" fill="#1d2125" font-weight="normal" text-anchor="middle">‹</text>
+<rect x="938" y="172" width="34" height="32" rx="5" fill="#fff" stroke="#6a737b"/>
+<text x="955.0" y="193" font-size="13.5" fill="#1d2125" font-weight="normal" text-anchor="middle">›</text>
+<rect x="980" y="172" width="105.4" height="32" rx="5" fill="#fff" stroke="#6a737b"/>
+<text x="1032.7" y="193" font-size="13.5" fill="#1d2125" font-weight="normal" text-anchor="middle">Preferences</text>
+<rect x="1092" y="172" width="148" height="32" rx="5" fill="#fff" stroke="#6a737b"/>
+<text x="1166.0" y="193" font-size="13.5" fill="#1d2125" font-weight="normal" text-anchor="middle">Keyboard shortcuts</text>
+<rect x="40" y="222" width="200" height="10" rx="5.0" fill="#e9ecef"/>
+<rect x="40" y="222" width="128.0" height="10" rx="5.0" fill="#0f6cbf"/>
+<rect x="40" y="244" width="200" height="40" rx="0" fill="#fff" stroke="#dee2e6"/>
+<text x="52" y="269" font-size="13" fill="#0f6cbf" font-weight="normal" text-anchor="start">Participant 4092</text>
+<rect x="170" y="256" width="51.599999999999994" height="18" rx="4" fill="#357a32"/>
+<text x="176" y="269" font-size="11.5" fill="#fff" font-weight="600" text-anchor="start">Graded</text>
+<rect x="40" y="284" width="200" height="40" rx="0" fill="#fff" stroke="#dee2e6"/>
+<text x="52" y="309" font-size="13" fill="#0f6cbf" font-weight="normal" text-anchor="start">Participant 4093</text>
+<rect x="170" y="296" width="51.599999999999994" height="18" rx="4" fill="#357a32"/>
+<text x="176" y="309" font-size="11.5" fill="#fff" font-weight="600" text-anchor="start">Graded</text>
+<rect x="40" y="324" width="200" height="40" rx="0" fill="#e7f1fa" stroke="#dee2e6"/>
+<text x="52" y="349" font-size="13" fill="#0f6cbf" font-weight="600" text-anchor="start">Participant 4101</text>
+<rect x="170" y="336" width="71.4" height="18" rx="4" fill="#f0ad4e"/>
+<text x="176" y="349" font-size="11.5" fill="#1d2125" font-weight="600" text-anchor="start">Submitted</text>
+<rect x="40" y="364" width="200" height="40" rx="0" fill="#fff" stroke="#dee2e6"/>
+<text x="52" y="389" font-size="13" fill="#0f6cbf" font-weight="normal" text-anchor="start">Participant 4107</text>
+<rect x="170" y="376" width="71.4" height="18" rx="4" fill="#f0ad4e"/>
+<text x="176" y="389" font-size="11.5" fill="#1d2125" font-weight="600" text-anchor="start">Submitted</text>
+<rect x="40" y="404" width="200" height="40" rx="0" fill="#fff" stroke="#dee2e6"/>
+<text x="52" y="429" font-size="13" fill="#0f6cbf" font-weight="normal" text-anchor="start">Participant 4112</text>
+<rect x="170" y="416" width="71.4" height="18" rx="4" fill="#f0ad4e"/>
+<text x="176" y="429" font-size="11.5" fill="#1d2125" font-weight="600" text-anchor="start">Submitted</text>
+<rect x="40" y="444" width="200" height="40" rx="0" fill="#fff" stroke="#dee2e6"/>
+<text x="52" y="469" font-size="13" fill="#0f6cbf" font-weight="normal" text-anchor="start">Participant 4118</text>
+<rect x="170" y="456" width="71.4" height="18" rx="4" fill="#f0ad4e"/>
+<text x="176" y="469" font-size="11.5" fill="#1d2125" font-weight="600" text-anchor="start">Submitted</text>
+<rect x="40" y="484" width="200" height="40" rx="0" fill="#fff" stroke="#dee2e6"/>
+<text x="52" y="509" font-size="13" fill="#0f6cbf" font-weight="normal" text-anchor="start">Participant 4120</text>
+<rect x="150" y="496" width="38.4" height="18" rx="4" fill="#ced4da"/>
+<text x="156" y="509" font-size="11.5" fill="#1d2125" font-weight="600" text-anchor="start">None</text>
+<rect x="40" y="524" width="200" height="40" rx="0" fill="#fff" stroke="#dee2e6"/>
+<text x="52" y="549" font-size="13" fill="#0f6cbf" font-weight="normal" text-anchor="start">Participant 4125</text>
+<rect x="170" y="536" width="51.599999999999994" height="18" rx="4" fill="#357a32"/>
+<text x="176" y="549" font-size="11.5" fill="#fff" font-weight="600" text-anchor="start">Graded</text>
+<rect x="40" y="564" width="200" height="40" rx="0" fill="#fff" stroke="#dee2e6"/>
+<text x="52" y="589" font-size="13" fill="#0f6cbf" font-weight="normal" text-anchor="start">Participant 4131</text>
+<rect x="170" y="576" width="71.4" height="18" rx="4" fill="#f0ad4e"/>
+<text x="176" y="589" font-size="11.5" fill="#1d2125" font-weight="600" text-anchor="start">Submitted</text>
+<rect x="40" y="604" width="200" height="40" rx="0" fill="#fff" stroke="#dee2e6"/>
+<text x="52" y="629" font-size="13" fill="#0f6cbf" font-weight="normal" text-anchor="start">Participant 4140</text>
+<rect x="170" y="616" width="71.4" height="18" rx="4" fill="#f0ad4e"/>
+<text x="176" y="629" font-size="11.5" fill="#1d2125" font-weight="600" text-anchor="start">Submitted</text>
+<rect x="256" y="222" width="560" height="553" rx="6" fill="#fff" stroke="#dee2e6"/>
+<text x="272" y="250" font-size="16" fill="#1d2125" font-weight="600" text-anchor="start">Participant 4101</text>
+<rect x="430" y="236" width="71.4" height="18" rx="4" fill="#357a32"/>
+<text x="436" y="249" font-size="11.5" fill="#fff" font-weight="600" text-anchor="start">Submitted</text>
+<text x="800" y="250" font-size="12.5" fill="#6a737b" font-weight="normal" text-anchor="end">12.12.26, 23:41</text>
+<rect x="272" y="266" width="150" height="32" rx="5" fill="#0f6cbf" stroke="#0f6cbf"/>
+<text x="347.0" y="287" font-size="13.5" fill="#fff" font-weight="600" text-anchor="middle">File 1.pdf (1.4 MB)</text>
+<rect x="430" y="266" width="150" height="32" rx="5" fill="#fff" stroke="#6a737b"/>
+<text x="505.0" y="287" font-size="13.5" fill="#1d2125" font-weight="normal" text-anchor="middle">File 2.pdf (220 KB)</text>
+<text x="600" y="288" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">Page</text>
+<rect x="640" y="270" width="60" height="28" rx="4" fill="#fff" stroke="#8f959e"/>
+<text x="652" y="289" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">3</text>
+<rect x="272" y="310" width="528" height="450" rx="2" fill="#e9ecef" stroke="#ced4da"/>
+<rect x="312" y="330" width="448" height="410" rx="0" fill="#fff" stroke="#dee2e6"/>
+<rect x="336" y="360" width="380" height="8" rx="3" fill="#dee2e6"/>
+<rect x="336" y="382" width="343" height="8" rx="3" fill="#dee2e6"/>
+<rect x="336" y="404" width="306" height="8" rx="3" fill="#dee2e6"/>
+<rect x="336" y="426" width="269" height="8" rx="3" fill="#dee2e6"/>
+<rect x="336" y="448" width="352" height="8" rx="3" fill="#dee2e6"/>
+<rect x="336" y="470" width="315" height="8" rx="3" fill="#dee2e6"/>
+<rect x="336" y="492" width="278" height="8" rx="3" fill="#dee2e6"/>
+<rect x="336" y="514" width="361" height="8" rx="3" fill="#dee2e6"/>
+<rect x="336" y="536" width="324" height="8" rx="3" fill="#dee2e6"/>
+<rect x="336" y="558" width="287" height="8" rx="3" fill="#dee2e6"/>
+<rect x="336" y="580" width="370" height="8" rx="3" fill="#dee2e6"/>
+<rect x="336" y="602" width="333" height="8" rx="3" fill="#dee2e6"/>
+<rect x="336" y="624" width="296" height="8" rx="3" fill="#dee2e6"/>
+<rect x="336" y="646" width="379" height="8" rx="3" fill="#dee2e6"/>
+<rect x="336" y="668" width="342" height="8" rx="3" fill="#dee2e6"/>
+<rect x="336" y="690" width="305" height="8" rx="3" fill="#dee2e6"/>
+<rect x="336" y="520" width="260" height="110" rx="2" fill="#f8f9fa" stroke="#ced4da"/>
+<text x="466" y="580" font-size="12" fill="#6a737b" font-weight="normal" text-anchor="middle">Figure 2: area layout</text>
+<rect x="832" y="222" width="408" height="553" rx="6" fill="#fff" stroke="#dee2e6"/>
+<text x="848" y="250" font-size="14" fill="#1d2125" font-weight="600" text-anchor="start">Area design and justification</text>
+<rect x="1110" y="237" width="64.8" height="18" rx="4" fill="#f8f9fa"/>
+<text x="1116" y="250" font-size="11.5" fill="#495057" font-weight="600" text-anchor="start">evaluate</text>
+<rect x="848" y="262" width="86" height="44" rx="5" fill="#fff" stroke="#0f6cbf"/>
+<text x="856" y="282" font-size="11" fill="#6a737b" font-weight="600" text-anchor="start">1</text>
+<text x="874" y="282" font-size="13" fill="#0f6cbf" font-weight="600" text-anchor="start">0 pts</text>
+<text x="856" y="299" font-size="11" fill="#495057" font-weight="normal" text-anchor="start">weak</text>
+<rect x="940" y="262" width="86" height="44" rx="5" fill="#fff" stroke="#0f6cbf"/>
+<text x="948" y="282" font-size="11" fill="#6a737b" font-weight="600" text-anchor="start">2</text>
+<text x="966" y="282" font-size="13" fill="#0f6cbf" font-weight="600" text-anchor="start">2 pts</text>
+<text x="948" y="299" font-size="11" fill="#495057" font-weight="normal" text-anchor="start">partial</text>
+<rect x="1032" y="262" width="86" height="44" rx="5" fill="#0f6cbf" stroke="#0f6cbf"/>
+<text x="1040" y="282" font-size="11" fill="#fff" font-weight="600" text-anchor="start">3</text>
+<text x="1058" y="282" font-size="13" fill="#fff" font-weight="600" text-anchor="start">4 pts</text>
+<text x="1040" y="299" font-size="11" fill="#fff" font-weight="normal" text-anchor="start">solid</text>
+<rect x="1124" y="262" width="86" height="44" rx="5" fill="#fff" stroke="#0f6cbf"/>
+<text x="1132" y="282" font-size="11" fill="#6a737b" font-weight="600" text-anchor="start">4</text>
+<text x="1150" y="282" font-size="13" fill="#0f6cbf" font-weight="600" text-anchor="start">6 pts</text>
+<text x="1132" y="299" font-size="11" fill="#495057" font-weight="normal" text-anchor="start">strong</text>
+<text x="848" y="334" font-size="14" fill="#1d2125" font-weight="600" text-anchor="start">Configuration correctness</text>
+<rect x="1110" y="321" width="45.0" height="18" rx="4" fill="#f8f9fa"/>
+<text x="1116" y="334" font-size="11.5" fill="#495057" font-weight="600" text-anchor="start">apply</text>
+<rect x="848" y="346" width="86" height="44" rx="5" fill="#fff" stroke="#0f6cbf"/>
+<text x="856" y="366" font-size="11" fill="#6a737b" font-weight="600" text-anchor="start">1</text>
+<text x="874" y="366" font-size="13" fill="#0f6cbf" font-weight="600" text-anchor="start">0 pts</text>
+<text x="856" y="383" font-size="11" fill="#495057" font-weight="normal" text-anchor="start">weak</text>
+<rect x="940" y="346" width="86" height="44" rx="5" fill="#fff" stroke="#0f6cbf"/>
+<text x="948" y="366" font-size="11" fill="#6a737b" font-weight="600" text-anchor="start">2</text>
+<text x="966" y="366" font-size="13" fill="#0f6cbf" font-weight="600" text-anchor="start">2 pts</text>
+<text x="948" y="383" font-size="11" fill="#495057" font-weight="normal" text-anchor="start">partial</text>
+<rect x="1032" y="346" width="86" height="44" rx="5" fill="#0f6cbf" stroke="#0f6cbf"/>
+<text x="1040" y="366" font-size="11" fill="#fff" font-weight="600" text-anchor="start">3</text>
+<text x="1058" y="366" font-size="13" fill="#fff" font-weight="600" text-anchor="start">4 pts</text>
+<text x="1040" y="383" font-size="11" fill="#fff" font-weight="normal" text-anchor="start">solid</text>
+<text x="848" y="418" font-size="14" fill="#1d2125" font-weight="600" text-anchor="start">Documentation and sources</text>
+<rect x="1110" y="405" width="78.0" height="18" rx="4" fill="#f8f9fa"/>
+<text x="1116" y="418" font-size="11.5" fill="#495057" font-weight="600" text-anchor="start">understand</text>
+<rect x="848" y="430" width="86" height="44" rx="5" fill="#fff" stroke="#0f6cbf"/>
+<text x="856" y="450" font-size="11" fill="#6a737b" font-weight="600" text-anchor="start">1</text>
+<text x="874" y="450" font-size="13" fill="#0f6cbf" font-weight="600" text-anchor="start">0 pts</text>
+<text x="856" y="467" font-size="11" fill="#495057" font-weight="normal" text-anchor="start">weak</text>
+<rect x="940" y="430" width="86" height="44" rx="5" fill="#0f6cbf" stroke="#0f6cbf"/>
+<text x="948" y="450" font-size="11" fill="#fff" font-weight="600" text-anchor="start">2</text>
+<text x="966" y="450" font-size="13" fill="#fff" font-weight="600" text-anchor="start">1 pts</text>
+<text x="948" y="467" font-size="11" fill="#fff" font-weight="normal" text-anchor="start">partial</text>
+<rect x="1032" y="430" width="86" height="44" rx="5" fill="#fff" stroke="#0f6cbf"/>
+<text x="1040" y="450" font-size="11" fill="#6a737b" font-weight="600" text-anchor="start">3</text>
+<text x="1058" y="450" font-size="13" fill="#0f6cbf" font-weight="600" text-anchor="start">2 pts</text>
+<text x="1040" y="467" font-size="11" fill="#495057" font-weight="normal" text-anchor="start">solid</text>
+<text x="848" y="494" font-size="12.5" fill="#6a737b" font-weight="normal" text-anchor="start">9 of 12 rubric points</text>
+<text x="848" y="522" font-size="14" fill="#1d2125" font-weight="600" text-anchor="start">Feedback</text>
+<rect x="1110" y="504" width="114" height="32" rx="5" fill="#fff" stroke="#6a737b"/>
+<text x="1167.0" y="525" font-size="13.5" fill="#1d2125" font-weight="normal" text-anchor="middle">Draft feedback</text>
+<rect x="848" y="542" width="376" height="110" rx="4" fill="#fff" stroke="#8f959e"/>
+<text x="858" y="564" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">The split into a backbone and two stub areas fits the</text>
+<text x="858" y="584" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">traffic pattern well. Next step: explain why area 2</text>
+<text x="858" y="604" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">is not totally stubby, and cite the RFC section you</text>
+<text x="858" y="624" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">relied on for the LSA filtering.</text>
+<text x="848" y="680" font-size="13" fill="#0f6cbf" font-weight="normal" text-anchor="start">▸ Comment bank  ( / to search )</text>
+<rect x="848" y="698" width="210" height="32" rx="5" fill="#0f6cbf" stroke="#0f6cbf"/>
+<text x="953.0" y="719" font-size="13.5" fill="#fff" font-weight="600" text-anchor="middle">Save and next  (Ctrl+Enter)</text>
+</svg>

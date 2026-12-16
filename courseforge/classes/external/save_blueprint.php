@@ -1,0 +1,86 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Web service: Save the edited staging canvas.
+ *
+ * @package    local_courseforge
+ * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @author     Fliega
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+namespace local_courseforge\external;
+
+use core_external\external_api;
+use core_external\external_function_parameters;
+use core_external\external_single_structure;
+use core_external\external_value;
+
+/**
+ * Save the edited staging canvas.
+ *
+ * @package    local_courseforge
+ */
+class save_blueprint extends external_api {
+    /**
+     * Parameters.
+     *
+     * @return external_function_parameters
+     */
+    public static function execute_parameters(): external_function_parameters {
+        return new external_function_parameters([
+            'blueprintid' => new external_value(PARAM_INT, 'Blueprint id'),
+            'document' => new external_value(PARAM_RAW, 'Blueprint document as JSON'),
+        ]);
+    }
+
+    /**
+     * Run.
+     *
+     * @param int $blueprintid
+     * @param string $document
+     * @return array
+     */
+    public static function execute(int $blueprintid, string $document): array {
+        ['blueprintid' => $blueprintid, 'document' => $document] = self::validate_parameters(
+            self::execute_parameters(),
+            ['blueprintid' => $blueprintid, 'document' => $document]
+        );
+        $record = helper::load($blueprintid, 'local/courseforge:use');
+        if (strlen($document) > 2 * 1024 * 1024) {
+            throw new \invalid_parameter_exception('Document too large');
+        }
+        $decoded = json_decode($document, true);
+        if (!is_array($decoded)) {
+            throw new \invalid_parameter_exception('Invalid JSON');
+        }
+        $record = \local_courseforge\blueprint_manager::save_document($record, $decoded);
+        return ['status' => $record->status, 'canvas' => helper::canvas_json($record)];
+    }
+
+    /**
+     * Return structure.
+     *
+     * @return external_single_structure
+     */
+    public static function execute_returns(): external_single_structure {
+        return new external_single_structure([
+            'status' => new external_value(PARAM_ALPHA, 'Blueprint status'),
+            'canvas' => new external_value(PARAM_RAW, 'Canvas template context as JSON'),
+        ]);
+    }
+}

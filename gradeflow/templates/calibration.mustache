@@ -1,0 +1,87 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+    @copyright  2026 Fliega {@link https://github.com/Fliega}
+    @author     Fliega
+    @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+}}
+{{!
+    @template local_gradeflow/calibration
+
+    Inter-rater calibration report.
+
+    Example context (json):
+    {
+        "name": "Essay: Hypothesentests",
+        "workspaceurl": "#",
+        "maxgrade": "100.00",
+        "threshold": 15,
+        "hasgraders": true,
+        "graders": [{"name": "Lena Müller", "count": 21, "mean": "72.40", "meanpct": 72, "sd": "9.10"},
+                    {"name": "James Carter", "count": 19, "mean": "64.10", "meanpct": 64, "sd": "11.30"}],
+        "hascriteria": true,
+        "criteria": [{"description": "Argumentation", "cells": [{"value": "3.4"}, {"value": "2.6"}], "gap": 20, "flag": true}]
+    }
+}}
+<div class="lgf-calibration">
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-3 gap-2">
+        <h2 class="h3 mb-0">{{#str}} calibrationfor, local_gradeflow, {{name}} {{/str}}</h2>
+        <a class="btn btn-outline-secondary btn-sm" href="{{workspaceurl}}">{{#str}} backtoworkspace, local_gradeflow {{/str}}</a>
+    </div>
+    <p class="text-body-secondary">{{#str}} calibration_intro, local_gradeflow, {{threshold}} {{/str}}</p>
+    {{^hasgraders}}<p class="alert alert-info">{{#str}} calibration_none, local_gradeflow {{/str}}</p>{{/hasgraders}}
+    {{#hasgraders}}
+    <div class="table-responsive">
+        <table class="table table-sm generaltable">
+            <caption class="visually-hidden">{{#str}} calibration, local_gradeflow {{/str}}</caption>
+            <thead><tr>
+                <th scope="col">{{#str}} grader, local_gradeflow {{/str}}</th>
+                <th scope="col" class="text-end">{{#str}} gradedcount, local_gradeflow {{/str}}</th>
+                <th scope="col" class="text-end">{{#str}} meangrade, local_gradeflow, {{maxgrade}} {{/str}}</th>
+                <th scope="col" class="text-end">{{#str}} stddev, local_gradeflow {{/str}}</th>
+            </tr></thead>
+            <tbody>
+            {{#graders}}
+                <tr><th scope="row">{{name}}</th><td class="text-end">{{count}}</td>
+                    <td class="text-end">{{mean}}{{#meanpct}} <span class="text-body-secondary">({{meanpct}} %)</span>{{/meanpct}}</td>
+                    <td class="text-end">{{sd}}</td></tr>
+            {{/graders}}
+            </tbody>
+        </table>
+    </div>
+    {{#hascriteria}}
+    <h3 class="h5 mt-4">{{#str}} criterionmeans, local_gradeflow {{/str}}</h3>
+    <div class="table-responsive">
+        <table class="table table-sm generaltable">
+            <thead><tr>
+                <th scope="col">{{#str}} criterion, local_gradeflow {{/str}}</th>
+                {{#graders}}<th scope="col" class="text-end">{{name}}</th>{{/graders}}
+                <th scope="col" class="text-end">{{#str}} gap, local_gradeflow {{/str}}</th>
+            </tr></thead>
+            <tbody>
+            {{#criteria}}
+                <tr{{#flag}} class="table-warning"{{/flag}}>
+                    <th scope="row">{{description}}</th>
+                    {{#cells}}<td class="text-end">{{value}}</td>{{/cells}}
+                    <td class="text-end">{{gap}} %{{#flag}} <span class="badge text-bg-warning">{{#str}} discuss, local_gradeflow {{/str}}</span>{{/flag}}</td>
+                </tr>
+            {{/criteria}}
+            </tbody>
+        </table>
+    </div>
+    {{/hascriteria}}
+    {{/hasgraders}}
+</div>

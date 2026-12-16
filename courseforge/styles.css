@@ -1,0 +1,166 @@
+/**
+ * This file is part of Moodle - https://moodle.org/
+ *
+ * Moodle is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Moodle is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+ *
+ * Styles for local_courseforge, scoped to the plugin's own markup.
+ *
+ * @package    local_courseforge
+ * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @author     Fliega
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+.lcf-studio.lcf-busy [data-region="lcf-canvas"] {
+    opacity: .6;
+    pointer-events: none;
+}
+
+.lcf-studio .lcf-mark {
+    width: 6rem;
+}
+
+.lcf-studio .lcf-tab {
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+}
+
+.lcf-studio .lcf-tab.active {
+    border-bottom-color: var(--bs-primary, #0f6cbf);
+    font-weight: 600;
+}
+
+.lcf-studio .lcf-answer--correct input:first-child {
+    border-color: var(--bs-success, #357a32);
+}
+
+.lcf-studio .lcf-dl dt {
+    font-weight: 600;
+}
+
+.lcf-studio .lcf-dl dd {
+    margin-bottom: .4rem;
+}
+
+.lcf-studio .lcf-empty {
+    border: 1px dashed var(--bs-border-color, #dee2e6);
+    border-radius: .5rem;
+}
+
+.lcf-list .lcf-status--draft {
+    background-color: var(--bs-secondary-bg, #e9ecef);
+    color: var(--bs-body-color, #1d2125);
+}
+
+.lcf-list .lcf-status--forged {
+    background-color: var(--bs-success, #357a32);
+    color: #fff;
+}
+
+.lcf-list .lcf-status--queued {
+    background-color: var(--bs-info, #008196);
+    color: #fff;
+}
+
+.lcf-list .lcf-status--archived {
+    background-color: var(--bs-secondary, #ced4da);
+    color: var(--bs-body-color, #1d2125);
+}
+
+.lcf-governance .lcf-mark {
+    width: 6rem;
+}
+
+.mmss-suite-panel .mmss-suite-step {
+    min-width: 12rem;
+}
+
+.mmss-suite-panel .mmss-suite-step--self {
+    border-color: var(--bs-primary, #0f6cbf) !important;
+}
+
+/* Moodle 4.5 ships Bootstrap 4: small fallbacks for the Bootstrap 5 helpers used on plugin markup only. */
+.lcf-studio .visually-hidden,
+.lcf-canvas .visually-hidden,
+.lcf-list .visually-hidden,
+.lcf-governance .visually-hidden,
+.mmss-suite-panel .visually-hidden {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+
+.mmss-suite-panel .gap-2,
+.lcf-studio .gap-2,
+.lcf-governance .gap-2,
+.lcf-list .gap-2 {
+    gap: .5rem;
+}
+
+.lcf-studio .gap-1 {
+    gap: .25rem;
+}
+
+.lcf-studio .text-bg-light,
+.lcf-list .text-bg-light {
+    background-color: #f8f9fa;
+    color: #1d2125;
+}
+
+.mmss-suite-panel .text-bg-primary,
+.lcf-studio .text-bg-primary {
+    background-color: var(--bs-primary, var(--primary, #0f6cbf));
+    color: #fff;
+}
+
+.mmss-suite-panel .text-bg-success,
+.lcf-studio .text-bg-success {
+    background-color: var(--bs-success, var(--success, #357a32));
+    color: #fff;
+}
+
+.mmss-suite-panel .text-bg-warning,
+.lcf-studio .text-bg-warning {
+    background-color: var(--bs-warning, var(--warning, #f0ad4e));
+    color: #1d2125;
+}
+
+.mmss-suite-panel .text-bg-secondary,
+.lcf-studio .text-bg-secondary {
+    background-color: #ced4da;
+    color: #1d2125;
+}
+
+.lcf-studio .text-bg-info {
+    background-color: var(--bs-info, var(--info, #008196));
+    color: #fff;
+}
+
+.mmss-suite-panel .text-body-secondary,
+.lcf-studio .text-body-secondary,
+.lcf-list .text-body-secondary,
+.lcf-governance .text-body-secondary {
+    color: var(--bs-secondary-color, var(--secondary, #6a737b));
+}
+
+.mmss-suite-panel .fw-bold {
+    font-weight: 700;
+}

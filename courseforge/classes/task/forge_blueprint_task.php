@@ -1,0 +1,101 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Ad hoc task that forges large blueprints in the background.
+ *
+ * @package    local_courseforge
+ * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @author     Fliega
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+namespace local_courseforge\task;
+
+use local_courseforge\blueprint_manager;
+use local_courseforge\forge_service;
+
+/**
+ * Forges a queued blueprint and notifies its author.
+ *
+ * @package    local_courseforge
+ */
+class forge_blueprint_task extends \core\task\adhoc_task {
+    /**
+     * Run the task.
+     */
+    public function execute() {
+        global $DB;
+        $data = $this->get_custom_data();
+        $record = $DB->get_record('local_courseforge_blueprints', ['id' => (int)$data->blueprintid]);
+        if (!$record || $record->status !== 'queued') {
+            mtrace('CourseForge: blueprint ' . (int)$data->blueprintid . ' is no longer queued, skipped.');
+            return;
+        }
+        $record = blueprint_manager::cast($record);
+        $userid = (int)($this->get_userid() ?: $record->userid);
+        $start = microtime(true);
+        try {
+            $summary = forge_service::run($record, $userid);
+        } catch (\Throwable $e) {
+            // Back to draft so the author can fix the blueprint and try again.
+            $DB->set_field('local_courseforge_blueprints', 'status', 'draft', ['id' => $record->id]);
+            self::notify($record, false, $e->getMessage());
+            mtrace('CourseForge: forging blueprint ' . $record->id . ' failed: ' . $e->getMessage());
+            return;
+        }
+        self::notify($record, true, '');
+        mtrace(sprintf(
+            'CourseForge: forged blueprint %d (%d sections, %d activities, %d questions) in %.1fs.',
+            $record->id,
+            count($summary['sections']),
+            count($summary['activities']),
+            $summary['questions'],
+            microtime(true) - $start
+        ));
+    }
+
+    /**
+     * Tell the author how it went.
+     *
+     * @param \stdClass $record
+     * @param bool $success
+     * @param string $error
+     */
+    private static function notify(\stdClass $record, bool $success, string $error): void {
+        $user = \core_user::get_user($record->userid);
+        if (!$user || $user->deleted) {
+            return;
+        }
+        $url = new \moodle_url('/local/courseforge/studio.php', ['id' => $record->id]);
+        $params = (object)['title' => format_string($record->title), 'error' => s($error)];
+        $message = new \core\message\message();
+        $message->component = 'local_courseforge';
+        $message->name = 'forgecomplete';
+        $message->userfrom = \core_user::get_noreply_user();
+        $message->userto = $user;
+        $message->courseid = $record->courseid;
+        $message->subject = get_string($success ? 'msgforgedsubject' : 'msgfailedsubject', 'local_courseforge', $params);
+        $message->fullmessage = get_string($success ? 'msgforgedbody' : 'msgfailedbody', 'local_courseforge', $params);
+        $message->fullmessageformat = FORMAT_PLAIN;
+        $message->fullmessagehtml = '<p>' . s($message->fullmessage) . '</p>';
+        $message->smallmessage = $message->subject;
+        $message->notification = 1;
+        $message->contexturl = $url->out(false);
+        $message->contexturlname = $params->title;
+        message_send($message);
+    }
+}

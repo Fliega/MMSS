@@ -1,0 +1,171 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+    @copyright  2026 Fliega {@link https://github.com/Fliega}
+    @author     Fliega
+    @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+}}
+{{!
+    @template local_gradeflow/student
+
+    Submission viewer, rubric and feedback of one student. Rendered by local_gradeflow/grader.
+
+    Example context (json):
+    {
+        "userid": 5, "label": "Lena Müller", "statuslabel": "Submitted", "submitted": true, "modified": "12/12/26, 14:05",
+        "hasfiles": true,
+        "files": [{"index": 0, "name": "essay.pdf", "url": "#", "ispdf": true, "isimage": false, "size": "1.2 MB", "active": true}],
+        "viewerpdf": "#", "viewerimage": null, "onlinetext": "", "empty": false,
+        "hasrubric": true,
+        "criteria": [{"id": 1, "index": 0, "description": "Argumentation", "bloom": "evaluate", "maxscore": 4,
+                      "levels": [{"id": 11, "key": 1, "definition": "Weak", "score": 1, "selected": false},
+                                 {"id": 12, "key": 2, "definition": "Strong", "score": 4, "selected": true}]}],
+        "grade": "", "maxgrade": 100, "feedback": "", "ai": true, "notes": [{"id": 1, "page": 2, "type": "issue", "typelabel": "Issue", "text": "Quelle fehlt"}],
+        "hasnotes": true, "notetypes": [{"value": "note", "label": "Note"}], "canshare": true, "sitecomments": false
+    }
+}}
+<div class="row g-3 lgf-student" data-userid="{{userid}}">
+    <section class="col-12 col-xl-7" aria-labelledby="lgf-subhead">
+        <div class="card h-100">
+            <div class="card-header d-flex flex-wrap align-items-center gap-2">
+                <h3 class="h5 mb-0 me-auto" id="lgf-subhead">{{label}}</h3>
+                <span class="badge {{#submitted}}text-bg-success{{/submitted}}{{^submitted}}text-bg-secondary{{/submitted}}">{{statuslabel}}</span>
+                {{#modified}}<span class="small text-body-secondary">{{modified}}</span>{{/modified}}
+            </div>
+            <div class="card-body lgf-viewer">
+                {{#hasfiles}}
+                <div class="d-flex flex-wrap gap-1 mb-2" role="group" aria-label="{{#str}} files, local_gradeflow {{/str}}">
+                    {{#files}}
+                    <button type="button" class="btn btn-sm {{#active}}btn-primary{{/active}}{{^active}}btn-outline-secondary{{/active}}"
+                            data-action="lgf-file" data-index="{{index}}" aria-pressed="{{#active}}true{{/active}}{{^active}}false{{/active}}">{{name}} <span class="small">({{size}})</span></button>
+                    {{/files}}
+                </div>
+                {{/hasfiles}}
+                {{#viewerpdf}}
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <label class="small" for="lgf-page">{{#str}} page, local_gradeflow {{/str}}</label>
+                    <input class="form-control form-control-sm lgf-num" type="number" min="1" value="1" id="lgf-page" data-region="lgf-page">
+                </div>
+                <iframe class="lgf-pdf w-100" src="{{viewerpdf}}" title="{{#str}} submissionfile, local_gradeflow {{/str}}" data-region="lgf-pdf"></iframe>
+                {{/viewerpdf}}
+                {{#viewerimage}}<img class="img-fluid border" src="{{viewerimage}}" alt="{{#str}} submissionfile, local_gradeflow {{/str}}">{{/viewerimage}}
+                {{#viewerdownload}}<p><a class="btn btn-outline-secondary btn-sm" href="{{viewerdownload}}">{{#str}} download, local_gradeflow {{/str}}</a></p>{{/viewerdownload}}
+                {{#onlinetext}}<div class="lgf-onlinetext border rounded p-3 mt-2">{{{onlinetext}}}</div>{{/onlinetext}}
+                {{#empty}}<p class="text-body-secondary">{{#str}} nosubmission, local_gradeflow {{/str}}</p>{{/empty}}
+            </div>
+        </div>
+    </section>
+
+    <section class="col-12 col-xl-5" aria-label="{{#str}} grading, local_gradeflow {{/str}}">
+        <form data-region="lgf-gradeform" novalidate>
+            {{#hasrubric}}
+            <div class="lgf-rubric mb-3">
+                {{#criteria}}
+                <fieldset class="lgf-criterion card mb-2" data-criterion="{{id}}" data-index="{{index}}" tabindex="-1">
+                    <legend class="card-header h6 mb-0 w-100 d-flex align-items-center gap-2">
+                        <span class="me-auto">{{{description}}}</span>
+                        {{#bloom}}<span class="badge text-bg-light border">{{bloom}}</span>{{/bloom}}
+                        <span class="small text-body-secondary">/ {{maxscore}}</span>
+                    </legend>
+                    <div class="card-body p-2 d-flex flex-wrap gap-1">
+                        {{#levels}}
+                        <input type="radio" class="btn-check" name="crit{{id}}" id="lgf-l{{id}}" value="{{id}}" data-key="{{key}}" {{#selected}}checked{{/selected}}>
+                        <label class="btn btn-outline-primary btn-sm lgf-level text-start" for="lgf-l{{id}}">
+                            <span class="badge text-bg-secondary me-1">{{key}}</span><strong>{{score}}</strong>
+                            <span class="d-block small">{{{definition}}}</span>
+                        </label>
+                        {{/levels}}
+                    </div>
+                    <div class="invalid-feedback px-2 pb-2">{{#str}} error:selectlevel, local_gradeflow {{/str}}</div>
+                </fieldset>
+                {{/criteria}}
+                <p class="small text-body-secondary mb-0" data-region="lgf-total" aria-live="polite"></p>
+            </div>
+            {{/hasrubric}}
+            {{^hasrubric}}
+            <div class="mb-3">
+                <label class="form-label" for="lgf-grade">{{#str}} gradeoutof, local_gradeflow, {{maxgrade}} {{/str}}</label>
+                <input class="form-control lgf-num" type="text" inputmode="decimal" id="lgf-grade" name="grade" value="{{grade}}"
+                       aria-describedby="lgf-grade-error">
+                <div class="invalid-feedback" id="lgf-grade-error">{{#str}} error:graderange, local_gradeflow, {{maxgrade}} {{/str}}</div>
+            </div>
+            {{/hasrubric}}
+
+            <div class="mb-2">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <label class="form-label mb-0 me-auto" for="lgf-feedback">{{#str}} feedback, local_gradeflow {{/str}}</label>
+                    {{#ai}}<button type="button" class="btn btn-outline-secondary btn-sm" data-action="lgf-draft">{{#str}} draftfeedback, local_gradeflow {{/str}}</button>{{/ai}}
+                </div>
+                <textarea class="form-control" id="lgf-feedback" name="feedback" rows="6">{{feedback}}</textarea>
+                <div class="form-text" data-region="lgf-draftstate"></div>
+            </div>
+
+            <details class="mb-3 lgf-bank" data-region="lgf-bank">
+                <summary>{{#str}} commentbank, local_gradeflow {{/str}}</summary>
+                <div class="input-group input-group-sm my-2">
+                    <label class="input-group-text" for="lgf-search">{{#str}} search, local_gradeflow {{/str}}</label>
+                    <input type="search" class="form-control" id="lgf-search" data-region="lgf-search" autocomplete="off">
+                </div>
+                <ul class="list-group list-group-flush lgf-snippets" data-region="lgf-snippets"></ul>
+                <div class="input-group input-group-sm mt-2">
+                    <label class="visually-hidden" for="lgf-newsnippet">{{#str}} newsnippet, local_gradeflow {{/str}}</label>
+                    <input type="text" class="form-control" id="lgf-newsnippet" data-region="lgf-newsnippet" maxlength="2000"
+                           placeholder="{{#str}} newsnippet, local_gradeflow {{/str}}">
+                    <label class="visually-hidden" for="lgf-scope">{{#str}} scope, local_gradeflow {{/str}}</label>
+                    <select class="form-select lgf-scope" id="lgf-scope" data-region="lgf-scope">
+                        <option value="personal">{{#str}} scope_personal, local_gradeflow {{/str}}</option>
+                        {{#canshare}}<option value="course">{{#str}} scope_course, local_gradeflow {{/str}}</option>{{/canshare}}
+                        {{#sitecomments}}<option value="site">{{#str}} scope_site, local_gradeflow {{/str}}</option>{{/sitecomments}}
+                    </select>
+                    <button type="button" class="btn btn-outline-secondary" data-action="lgf-addsnippet">{{#str}} add, local_gradeflow {{/str}}</button>
+                </div>
+            </details>
+
+            <div class="d-flex gap-2 mb-3">
+                <button type="submit" class="btn btn-primary" data-action="lgf-save">{{#str}} saveandnext, local_gradeflow {{/str}}</button>
+                <span class="small text-body-secondary align-self-center" data-region="lgf-saved" aria-live="polite"></span>
+            </div>
+        </form>
+
+        <div class="card">
+            <div class="card-header h6 mb-0">{{#str}} notes, local_gradeflow {{/str}}</div>
+            <div class="card-body p-2">
+                <ul class="list-unstyled mb-2 lgf-notes" data-region="lgf-notes">
+                    {{#notes}}
+                    <li class="d-flex align-items-start gap-2 mb-1" data-noteid="{{id}}">
+                        <span class="badge lgf-note-{{type}}">{{typelabel}}</span>
+                        {{#page}}<span class="small text-body-secondary">{{#str}} pagen, local_gradeflow, {{page}} {{/str}}</span>{{/page}}
+                        <span class="me-auto">{{text}}</span>
+                        <button type="button" class="btn btn-link btn-sm p-0" data-action="lgf-delnote" data-id="{{id}}">{{#pix}} t/delete, core, {{#str}} delete, core {{/str}} {{/pix}}</button>
+                    </li>
+                    {{/notes}}
+                    {{^hasnotes}}<li class="small text-body-secondary">{{#str}} nonotes, local_gradeflow {{/str}}</li>{{/hasnotes}}
+                </ul>
+                <div class="input-group input-group-sm">
+                    <label class="visually-hidden" for="lgf-notetype">{{#str}} notetype, local_gradeflow {{/str}}</label>
+                    <select class="form-select lgf-scope" id="lgf-notetype" data-region="lgf-notetype">
+                        {{#notetypes}}<option value="{{value}}">{{label}}</option>{{/notetypes}}
+                    </select>
+                    <label class="visually-hidden" for="lgf-notetext">{{#str}} newnote, local_gradeflow {{/str}}</label>
+                    <input type="text" class="form-control" id="lgf-notetext" data-region="lgf-notetext" maxlength="1000"
+                           placeholder="{{#str}} newnote, local_gradeflow {{/str}}">
+                    <button type="button" class="btn btn-outline-secondary" data-action="lgf-addnote">{{#str}} add, local_gradeflow {{/str}}</button>
+                </div>
+                <p class="form-text mb-0">{{#str}} notes_help, local_gradeflow {{/str}}</p>
+            </div>
+        </div>
+    </section>
+</div>

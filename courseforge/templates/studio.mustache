@@ -1,0 +1,99 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+    @copyright  2026 Fliega {@link https://github.com/Fliega}
+    @author     Fliega
+    @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+}}
+{{!
+    @template local_courseforge/studio
+
+    Two-pane blueprint workspace: parameters and estimator on the left, staging canvas on the right.
+
+    Example context (json):
+    {
+        "blueprintid": 4, "contextid": 30, "title": "BIOL-204 Molekulargenetik", "status": "Draft", "isdraft": true,
+        "isqueued": false, "isforged": false, "model": "Bloom's taxonomy", "difficulty": "Undergraduate",
+        "sectioncount": 4, "questionspersection": 5, "outputs": "Course structure, Questions, Rubrics",
+        "restricted": false, "sourcefilename": "CRISPR_Syllabus_v2.pdf", "sourcepages": 18, "sourceerror": false,
+        "sourcetokens": 9200, "instructions": "", "estimate": "0.06", "currency": "CHF", "costperkprompt": 0.0025,
+        "costperkcompletion": 0.01, "unlimited": false, "remaining": "14.76", "cap": "15.00", "aiavailable": true,
+        "policyaccepted": true, "canforge": true, "exporturl": "#", "listurl": "#",
+        "canvas": {"blueprintid": 4, "editable": true, "generated": false, "document": "", "sections": []},
+        "summary": null
+    }
+}}
+<div class="lcf-studio" data-region="lcf-studio" data-blueprintid="{{blueprintid}}" data-contextid="{{contextid}}"
+     data-policyaccepted="{{#policyaccepted}}1{{/policyaccepted}}{{^policyaccepted}}0{{/policyaccepted}}">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <div>
+            <a href="{{listurl}}" class="small">{{#str}} backtoblueprints, local_courseforge {{/str}}</a>
+            <h2 class="h4 mb-0">{{title}} <span class="badge text-bg-secondary align-middle">{{status}}</span></h2>
+        </div>
+        <div class="d-flex gap-2">
+            {{#canvas.generated}}<a class="btn btn-outline-secondary" href="{{exporturl}}">{{#str}} exportxml, local_courseforge {{/str}}</a>{{/canvas.generated}}
+        </div>
+    </div>
+    <div class="row g-3">
+        <div class="col-12 col-xl-4">
+            <section class="card lcf-params" aria-labelledby="lcf-params-heading">
+                <div class="card-body">
+                    <h3 class="h6" id="lcf-params-heading">{{#str}} parameters, local_courseforge {{/str}}</h3>
+                    <dl class="lcf-dl small mb-3">
+                        <dt>{{#str}} sourcefile, local_courseforge {{/str}}</dt>
+                        <dd>{{#sourcefilename}}{{sourcefilename}} ({{#str}} pagesanalysed, local_courseforge, {{sourcepages}} {{/str}}){{/sourcefilename}}{{^sourcefilename}}{{#str}} nosourcefile, local_courseforge {{/str}}{{/sourcefilename}}
+                            {{#restricted}}<span class="badge text-bg-warning">{{#str}} restricted, local_courseforge {{/str}}</span>{{/restricted}}</dd>
+                        <dt>{{#str}} pedagogymodel, local_courseforge {{/str}}</dt><dd>{{model}}</dd>
+                        <dt>{{#str}} difficulty, local_courseforge {{/str}}</dt><dd>{{difficulty}}</dd>
+                        <dt>{{#str}} outputs, local_courseforge {{/str}}</dt><dd>{{outputs}}</dd>
+                        <dt>{{#str}} sectioncount, local_courseforge {{/str}}</dt><dd>{{sectioncount}}</dd>
+                        <dt>{{#str}} questionspersection, local_courseforge {{/str}}</dt><dd>{{questionspersection}}</dd>
+                    </dl>
+                    {{#sourceerror}}<div class="alert alert-warning small">{{#str}} sourceunreadable, local_courseforge {{/str}}</div>{{/sourceerror}}
+                    {{#instructions}}<p class="small"><strong>{{#str}} instructions, local_courseforge {{/str}}:</strong> {{instructions}}</p>{{/instructions}}
+                    <div class="lcf-estimate border rounded p-2 mb-3" aria-live="polite">
+                        <div class="small text-body-secondary">{{#str}} estimatedcost, local_courseforge {{/str}}</div>
+                        <div class="fs-5 fw-bold">~ {{estimate}} {{currency}}</div>
+                        <div class="small">
+                            {{#unlimited}}{{#str}} allowanceunlimited, local_courseforge {{/str}}{{/unlimited}}
+                            {{^unlimited}}{{#str}} allowanceleft, local_courseforge, {"remaining": {{#quote}}{{remaining}}{{/quote}}, "cap": {{#quote}}{{cap}}{{/quote}}, "currency": {{#quote}}{{currency}}{{/quote}}} {{/str}}{{/unlimited}}
+                        </div>
+                    </div>
+                    {{#isdraft}}
+                        {{#aiavailable}}
+                        <button type="button" class="btn btn-primary w-100" data-action="lcf-generate">
+                            {{#canvas.generated}}{{#str}} regenerateall, local_courseforge {{/str}}{{/canvas.generated}}
+                            {{^canvas.generated}}{{#str}} generate, local_courseforge {{/str}}{{/canvas.generated}}
+                        </button>
+                        {{/aiavailable}}
+                        {{^aiavailable}}<div class="alert alert-warning small mb-0">{{#str}} noaiwarning, local_courseforge {{/str}}</div>{{/aiavailable}}
+                    {{/isdraft}}
+                    {{#isqueued}}<div class="alert alert-info small mb-0" data-region="lcf-queued">{{#str}} forgequeued, local_courseforge {{/str}}</div>{{/isqueued}}
+                </div>
+            </section>
+        </div>
+        <div class="col-12 col-xl-8">
+            <div data-region="lcf-summary">{{#summary}}{{> local_courseforge/forge_summary }}{{/summary}}</div>
+            <div data-region="lcf-canvas">{{#canvas}}{{> local_courseforge/canvas }}{{/canvas}}</div>
+            {{#isdraft}}{{#canforge}}{{#canvas.generated}}
+            <div class="lcf-actionbar d-flex flex-wrap gap-2 justify-content-end border-top pt-3 mt-3">
+                <button type="button" class="btn btn-outline-primary" data-action="lcf-save">{{#str}} savechanges {{/str}}</button>
+                <button type="button" class="btn btn-success" data-action="lcf-forge">{{#str}} forge, local_courseforge {{/str}}</button>
+            </div>
+            {{/canvas.generated}}{{/canforge}}{{/isdraft}}
+        </div>
+    </div>
+</div>

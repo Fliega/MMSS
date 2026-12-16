@@ -1,0 +1,201 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+    @copyright  2026 Fliega {@link https://github.com/Fliega}
+    @author     Fliega
+    @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+}}
+{{!
+    @template local_courseforge/canvas
+
+    Interactive staging canvas. Editable fields carry data-path into the blueprint document,
+    the JavaScript writes changes back into the document and saves it.
+
+    Example context (json):
+    {
+        "blueprintid": 4, "editable": true, "generated": true, "document": "{}", "hassource": true,
+        "counts": {"sections": 1, "activities": 1, "questions": 1, "rubrics": 1, "total": 3},
+        "sections": [{"index": 0, "number": 1, "path": "sections.0", "title": "Einführung", "summary": "Overview",
+            "first": true, "last": true, "activitycount": 1, "questioncount": 1, "hasactivities": true, "hasquestions": true,
+            "activities": [{"index": 0, "path": "sections.0.activities.0", "listpath": "sections.0.activities", "name": "Reading",
+                "type": "page", "typename": "Page", "preview": "Text", "haschapters": false, "chapters": [], "isassign": false,
+                "hascriteria": false, "criteria": [], "first": true, "last": true}],
+            "questions": [{"index": 0, "path": "sections.0.questions.0", "listpath": "sections.0.questions", "name": "Q1",
+                "qtype": "truefalse", "qtypename": "True/False", "questiontext": "Cas9 cuts DNA.", "bloom": "Remember",
+                "bloomoptions": [{"value": "remember", "label": "Remember", "selected": true}], "defaultmark": 1,
+                "source": "p.4", "rationale": "", "answers": [], "hasanswers": false, "ismultichoice": false,
+                "istruefalse": true, "isessay": false, "correcttrue": true, "graderinfo": "", "first": true, "last": true}]}],
+        "rubrics": [], "hasrubrics": false,
+        "mapping": [{"section": "Einführung", "name": "Q1", "bloom": "Remember", "source": "p.4", "excerpt": "Cas9 is..."}],
+        "hasmapping": true
+    }
+}}
+<section class="card lcf-canvas" aria-labelledby="lcf-canvas-heading-{{uniqid}}">
+    <div class="card-body">
+        <h3 class="h6 visually-hidden" id="lcf-canvas-heading-{{uniqid}}">{{#str}} stagingcanvas, local_courseforge {{/str}}</h3>
+        {{^generated}}
+            <div class="lcf-empty text-center text-body-secondary py-5">
+                <p class="mb-1 fw-bold">{{#str}} canvasempty, local_courseforge {{/str}}</p>
+                <p class="small mb-0">{{#str}} canvasempty_help, local_courseforge {{/str}}</p>
+            </div>
+        {{/generated}}
+        {{#generated}}
+        <div hidden data-region="lcf-document" data-document="{{document}}"></div>
+        <div class="lcf-tabs border-bottom mb-3" role="tablist">
+            <button type="button" class="btn btn-link lcf-tab active" role="tab" aria-selected="true" aria-controls="lcf-pane-structure-{{uniqid}}" data-lcf-tab="structure" id="lcf-tab-structure-{{uniqid}}">{{#str}} tab_structure, local_courseforge {{/str}} <span class="badge text-bg-light">{{counts.sections}}</span></button>
+            <button type="button" class="btn btn-link lcf-tab" role="tab" aria-selected="false" aria-controls="lcf-pane-questions-{{uniqid}}" data-lcf-tab="questions" id="lcf-tab-questions-{{uniqid}}" tabindex="-1">{{#str}} tab_questions, local_courseforge {{/str}} <span class="badge text-bg-light">{{counts.questions}}</span></button>
+            <button type="button" class="btn btn-link lcf-tab" role="tab" aria-selected="false" aria-controls="lcf-pane-rubrics-{{uniqid}}" data-lcf-tab="rubrics" id="lcf-tab-rubrics-{{uniqid}}" tabindex="-1">{{#str}} tab_rubrics, local_courseforge {{/str}} <span class="badge text-bg-light">{{counts.rubrics}}</span></button>
+            <button type="button" class="btn btn-link lcf-tab" role="tab" aria-selected="false" aria-controls="lcf-pane-mapping-{{uniqid}}" data-lcf-tab="mapping" id="lcf-tab-mapping-{{uniqid}}" tabindex="-1">{{#str}} tab_mapping, local_courseforge {{/str}}</button>
+        </div>
+
+        <div class="lcf-pane" role="tabpanel" id="lcf-pane-structure-{{uniqid}}" aria-labelledby="lcf-tab-structure-{{uniqid}}" data-lcf-pane="structure">
+            {{#sections}}
+            <div class="lcf-section border rounded p-2 mb-3">
+                <div class="d-flex gap-2 align-items-start">
+                    <span class="lcf-num badge text-bg-primary mt-2">{{number}}</span>
+                    <div class="flex-grow-1">
+                        <label class="visually-hidden" for="lcf-st-{{uniqid}}-{{index}}">{{#str}} sectiontitle, local_courseforge {{/str}}</label>
+                        <input type="text" class="form-control form-control-sm fw-bold" id="lcf-st-{{uniqid}}-{{index}}" value="{{title}}" data-path="{{path}}.title" maxlength="255" {{^editable}}disabled{{/editable}}>
+                        <p class="small text-body-secondary mt-1 mb-1">{{summary}}</p>
+                    </div>
+                    {{#editable}}{{> local_courseforge/canvas_itemtools }}{{/editable}}
+                </div>
+                {{#activities}}
+                <div class="lcf-item border-top mt-2 pt-2 ms-4" data-kind="activity" data-section="{{index}}">
+                    <div class="d-flex gap-2 align-items-center">
+                        <span class="badge text-bg-light">{{typename}}</span>
+                        <label class="visually-hidden" for="lcf-an-{{uniqid}}-{{path}}">{{#str}} name {{/str}}</label>
+                        <input type="text" class="form-control form-control-sm" id="lcf-an-{{uniqid}}-{{path}}" value="{{name}}" data-path="{{path}}.name" maxlength="255" {{^editable}}disabled{{/editable}}>
+                        {{#editable}}
+                        <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" data-action="lcf-regenerate" data-kind="activity" data-path="{{path}}">{{#str}} regenerate, local_courseforge {{/str}}</button>
+                        {{> local_courseforge/canvas_itemtools }}
+                        {{/editable}}
+                    </div>
+                    <p class="small text-body-secondary mb-0 mt-1">{{preview}}</p>
+                    {{#haschapters}}<p class="small mb-0">{{#str}} chapters, local_courseforge {{/str}}: {{#chapters}}<span class="badge text-bg-light me-1">{{title}}</span>{{/chapters}}</p>{{/haschapters}}
+                    {{#hascriteria}}<p class="small mb-0">{{#str}} rubricattached, local_courseforge {{/str}}</p>{{/hascriteria}}
+                </div>
+                {{/activities}}
+                {{#hasquestions}}<p class="small ms-4 mt-2 mb-0">{{#str}} questionsinsection, local_courseforge, {{questioncount}} {{/str}}</p>{{/hasquestions}}
+            </div>
+            {{/sections}}
+        </div>
+
+        <div class="lcf-pane" role="tabpanel" id="lcf-pane-questions-{{uniqid}}" aria-labelledby="lcf-tab-questions-{{uniqid}}" data-lcf-pane="questions" hidden>
+            {{#sections}}
+            {{#hasquestions}}<h4 class="h6 mt-2">{{number}}. {{title}}</h4>{{/hasquestions}}
+            {{#questions}}
+            <div class="lcf-question card mb-2">
+                <div class="card-body p-2">
+                    <div class="d-flex flex-wrap gap-2 align-items-center mb-1">
+                        <span class="badge text-bg-light">{{qtypename}}</span>
+                        <label class="small mb-0" for="lcf-qb-{{uniqid}}-{{path}}">{{#str}} bloomlevel, local_courseforge {{/str}}</label>
+                        <select class="form-select form-select-sm w-auto" id="lcf-qb-{{uniqid}}-{{path}}" data-path="{{path}}.bloom" {{^editable}}disabled{{/editable}}>
+                            {{#bloomoptions}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/bloomoptions}}
+                        </select>
+                        <label class="small mb-0" for="lcf-qm-{{uniqid}}-{{path}}">{{#str}} mark, local_courseforge {{/str}}</label>
+                        <input type="number" step="0.5" min="0.5" max="100" class="form-control form-control-sm lcf-mark" id="lcf-qm-{{uniqid}}-{{path}}" value="{{defaultmark}}" data-path="{{path}}.defaultmark" data-type="number" {{^editable}}disabled{{/editable}}>
+                        {{#source}}<span class="badge text-bg-info">{{source}}</span>{{/source}}
+                        {{#editable}}
+                        <span class="ms-auto d-flex gap-1">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-action="lcf-regenerate" data-kind="question" data-path="{{path}}">{{#str}} regenerate, local_courseforge {{/str}}</button>
+                            {{> local_courseforge/canvas_itemtools }}
+                        </span>
+                        {{/editable}}
+                    </div>
+                    <label class="visually-hidden" for="lcf-qt-{{uniqid}}-{{path}}">{{#str}} questiontext, question {{/str}}</label>
+                    <textarea class="form-control form-control-sm mb-1" rows="2" id="lcf-qt-{{uniqid}}-{{path}}" data-path="{{path}}.questiontext" data-type="html" {{^editable}}disabled{{/editable}}>{{questiontext}}</textarea>
+                    {{#istruefalse}}
+                    <div class="small">{{#str}} correctanswer, local_courseforge {{/str}}:
+                        <select class="form-select form-select-sm d-inline-block w-auto" data-path="{{path}}.correct" data-type="bool" aria-label="{{#str}} correctanswer, local_courseforge {{/str}}" {{^editable}}disabled{{/editable}}>
+                            <option value="1" {{#correcttrue}}selected{{/correcttrue}}>{{#str}} true, qtype_truefalse {{/str}}</option>
+                            <option value="0" {{^correcttrue}}selected{{/correcttrue}}>{{#str}} false, qtype_truefalse {{/str}}</option>
+                        </select>
+                    </div>
+                    {{/istruefalse}}
+                    {{#hasanswers}}
+                    <ul class="list-unstyled small mb-1">
+                        {{#answers}}
+                        <li class="lcf-answer d-flex gap-2 align-items-start mb-1 {{#correct}}lcf-answer--correct{{/correct}}">
+                            <span class="badge {{#correct}}text-bg-success{{/correct}}{{^correct}}{{#partial}}text-bg-warning{{/partial}}{{^partial}}text-bg-light{{/partial}}{{/correct}}" title="{{#str}} fraction, local_courseforge {{/str}}">{{percent}}%</span>
+                            <div class="flex-grow-1">
+                                <input type="text" class="form-control form-control-sm" value="{{text}}" data-path="{{path}}.text" data-type="html" aria-label="{{#str}} answer, local_courseforge {{/str}}" {{^editable}}disabled{{/editable}}>
+                                <input type="text" class="form-control form-control-sm mt-1 text-body-secondary" value="{{feedback}}" data-path="{{path}}.feedback" aria-label="{{#str}} feedback, local_courseforge {{/str}}" placeholder="{{#str}} feedback, local_courseforge {{/str}}" {{^editable}}disabled{{/editable}}>
+                            </div>
+                        </li>
+                        {{/answers}}
+                    </ul>
+                    {{/hasanswers}}
+                    {{#isessay}}<p class="small mb-1"><strong>{{#str}} graderinfo, local_courseforge {{/str}}:</strong> {{graderinfo}}</p>{{/isessay}}
+                    {{#rationale}}<p class="small text-body-secondary mb-0"><strong>{{#str}} rationale, local_courseforge {{/str}}:</strong> {{rationale}}</p>{{/rationale}}
+                </div>
+            </div>
+            {{/questions}}
+            {{/sections}}
+        </div>
+
+        <div class="lcf-pane" role="tabpanel" id="lcf-pane-rubrics-{{uniqid}}" aria-labelledby="lcf-tab-rubrics-{{uniqid}}" data-lcf-pane="rubrics" hidden>
+            {{^hasrubrics}}<p class="text-body-secondary">{{#str}} norubrics, local_courseforge {{/str}}</p>{{/hasrubrics}}
+            {{#rubrics}}
+            <h4 class="h6 mt-2">{{name}} <span class="small text-body-secondary">({{section}}, {{#str}} maxpoints, local_courseforge, {{total}} {{/str}})</span></h4>
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered lcf-rubric">
+                    <tbody>
+                    {{#criteria}}
+                        <tr>
+                            <th scope="row" class="w-25">
+                                <textarea class="form-control form-control-sm" rows="2" data-path="{{path}}.description" aria-label="{{#str}} criterion, local_courseforge {{/str}}" {{^editable}}disabled{{/editable}}>{{description}}</textarea>
+                                <select class="form-select form-select-sm mt-1" data-path="{{path}}.bloom" aria-label="{{#str}} bloomlevel, local_courseforge {{/str}}" {{^editable}}disabled{{/editable}}>
+                                    {{#bloomoptions}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/bloomoptions}}
+                                </select>
+                            </th>
+                            {{#levels}}
+                            <td>
+                                <input type="number" step="0.5" min="0" class="form-control form-control-sm lcf-mark mb-1" value="{{score}}" data-path="{{path}}.score" data-type="number" aria-label="{{#str}} points, local_courseforge {{/str}}" {{^editable}}disabled{{/editable}}>
+                                <textarea class="form-control form-control-sm" rows="2" data-path="{{path}}.definition" aria-label="{{#str}} leveldefinition, local_courseforge {{/str}}" {{^editable}}disabled{{/editable}}>{{definition}}</textarea>
+                            </td>
+                            {{/levels}}
+                        </tr>
+                    {{/criteria}}
+                    </tbody>
+                </table>
+            </div>
+            {{/rubrics}}
+        </div>
+
+        <div class="lcf-pane" role="tabpanel" id="lcf-pane-mapping-{{uniqid}}" aria-labelledby="lcf-tab-mapping-{{uniqid}}" data-lcf-pane="mapping" hidden>
+            {{^hassource}}<p class="text-body-secondary">{{#str}} nosourcemapping, local_courseforge {{/str}}</p>{{/hassource}}
+            {{#hasmapping}}
+            <div class="table-responsive">
+                <table class="table table-sm generaltable">
+                    <thead><tr>
+                        <th scope="col">{{#str}} question, question {{/str}}</th>
+                        <th scope="col">{{#str}} bloomlevel, local_courseforge {{/str}}</th>
+                        <th scope="col">{{#str}} source, local_courseforge {{/str}}</th>
+                        <th scope="col">{{#str}} excerpt, local_courseforge {{/str}}</th>
+                    </tr></thead>
+                    <tbody>
+                    {{#mapping}}
+                        <tr><td>{{name}}<div class="small text-body-secondary">{{section}}</div></td><td>{{bloom}}</td><td>{{source}}</td><td class="small">{{excerpt}}</td></tr>
+                    {{/mapping}}
+                    </tbody>
+                </table>
+            </div>
+            {{/hasmapping}}
+        </div>
+        {{/generated}}
+    </div>
+</section>

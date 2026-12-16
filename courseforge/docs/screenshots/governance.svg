@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" font-family="-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14">
+<title>CourseForge governance console</title>
+<rect width="1280" height="800" fill="#f8f9fa"/>
+<rect width="1280" height="60" fill="#fff"/><line x1="0" y1="60" x2="1280" y2="60" stroke="#dee2e6"/>
+<rect x="24" y="18" width="24" height="24" rx="5" fill="#1d2125"/><text x="58" y="36" font-weight="600" fill="#1d2125">Campus Online</text>
+<text x="200" y="36" fill="#1d2125">Home</text><text x="260" y="36" fill="#1d2125">Dashboard</text>
+<text x="350" y="36" fill="#1d2125" font-weight="600">My courses</text><rect x="350" y="56" width="74" height="4" fill="#0f6cbf"/>
+<text x="450" y="36" fill="#1d2125">Site administration</text>
+<circle cx="1200" cy="30" r="16" fill="#e9ecef"/><text x="1189" y="35" font-size="12" fill="#495057">PK</text>
+<text x="40" y="100" font-size="24" fill="#1d2125" font-weight="bold" text-anchor="start">Site administration</text>
+<text x="40" y="140" font-size="14" fill="#495057" font-weight="normal" text-anchor="start">General</text>
+<text x="121.19999999999999" y="140" font-size="14" fill="#495057" font-weight="normal" text-anchor="start">Users</text>
+<text x="187.2" y="140" font-size="14" fill="#495057" font-weight="normal" text-anchor="start">Courses</text>
+<text x="268.4" y="140" font-size="14" fill="#495057" font-weight="normal" text-anchor="start">Grades</text>
+<text x="342.0" y="140" font-size="14" fill="#1d2125" font-weight="600" text-anchor="start">Plugins</text>
+<rect x="342.0" y="150" width="53.19999999999999" height="3" fill="#0f6cbf"/>
+<text x="423.2" y="140" font-size="14" fill="#495057" font-weight="normal" text-anchor="start">Reports</text>
+<line x1="40" y1="153" x2="1240" y2="153" stroke="#dee2e6"/>
+<text x="40" y="190" font-size="20" fill="#1d2125" font-weight="600" text-anchor="start">CourseForge: AI governance</text>
+<rect x="40" y="210" width="290" height="90" rx="6" fill="#fff" stroke="#dee2e6"/>
+<text x="56" y="248" font-size="24" fill="#1d2125" font-weight="600" text-anchor="start">CHF 312.40</text>
+<text x="56" y="278" font-size="12.5" fill="#6a737b" font-weight="normal" text-anchor="start">Spend this month · of CHF 1,500.00</text>
+<rect x="342" y="210" width="290" height="90" rx="6" fill="#fff" stroke="#dee2e6"/>
+<text x="358" y="248" font-size="24" fill="#1d2125" font-weight="600" text-anchor="start">4,812</text>
+<text x="358" y="278" font-size="12.5" fill="#6a737b" font-weight="normal" text-anchor="start">Items forged · last 30 days</text>
+<rect x="644" y="210" width="290" height="90" rx="6" fill="#fff" stroke="#dee2e6"/>
+<text x="660" y="248" font-size="24" fill="#1d2125" font-weight="600" text-anchor="start">61 %</text>
+<text x="660" y="278" font-size="12.5" fill="#6a737b" font-weight="normal" text-anchor="start">Requests on-premise · Ollama, restricted courses</text>
+<rect x="946" y="210" width="290" height="90" rx="6" fill="#fff" stroke="#dee2e6"/>
+<text x="962" y="248" font-size="24" fill="#1d2125" font-weight="600" text-anchor="start">Verified</text>
+<text x="962" y="278" font-size="12.5" fill="#6a737b" font-weight="normal" text-anchor="start">Ledger · hash chain intact</text>
+<rect x="40" y="320" width="600" height="455" rx="6" fill="#fff" stroke="#dee2e6"/>
+<text x="56" y="350" font-size="15" fill="#1d2125" font-weight="600" text-anchor="start">Daily allowance per role</text>
+<text x="56" y="380" font-size="13" fill="#495057" font-weight="600" text-anchor="start">Role</text>
+<text x="300" y="380" font-size="13" fill="#495057" font-weight="600" text-anchor="start">Daily cap</text>
+<text x="420" y="380" font-size="13" fill="#495057" font-weight="600" text-anchor="start">Items</text>
+<text x="500" y="380" font-size="13" fill="#495057" font-weight="600" text-anchor="start">External AI</text>
+<line x1="56" y1="390" x2="624" y2="390" stroke="#e9ecef"/>
+<text x="56" y="412" font-size="14" fill="#1d2125" font-weight="normal" text-anchor="start">Manager</text>
+<text x="300" y="412" font-size="14" fill="#1d2125" font-weight="normal" text-anchor="start">unlimited</text>
+<text x="420" y="412" font-size="14" fill="#1d2125" font-weight="normal" text-anchor="start">–</text>
+<text x="500" y="412" font-size="14" fill="#1d2125" font-weight="normal" text-anchor="start">yes</text>
+<line x1="56" y1="426" x2="624" y2="426" stroke="#e9ecef"/>
+<text x="56" y="448" font-size="14" fill="#1d2125" font-weight="normal" text-anchor="start">Teacher</text>
+<text x="300" y="448" font-size="14" fill="#1d2125" font-weight="normal" text-anchor="start">CHF 10.00</text>
+<text x="420" y="448" font-size="14" fill="#1d2125" font-weight="normal" text-anchor="start">200</text>
+<text x="500" y="448" font-size="14" fill="#1d2125" font-weight="normal" text-anchor="start">yes</text>
+<line x1="56" y1="462" x2="624" y2="462" stroke="#e9ecef"/>
+<text x="56" y="484" font-size="14" fill="#1d2125" font-weight="normal" text-anchor="start">Non-editing teacher</text>
+<text x="300" y="484" font-size="14" fill="#1d2125" font-weight="normal" text-anchor="start">CHF 2.00</text>
+<text x="420" y="484" font-size="14" fill="#1d2125" font-weight="normal" text-anchor="start">40</text>
+<text x="500" y="484" font-size="14" fill="#1d2125" font-weight="normal" text-anchor="start">no</text>
+<line x1="56" y1="498" x2="624" y2="498" stroke="#e9ecef"/>
+<text x="56" y="520" font-size="14" fill="#1d2125" font-weight="normal" text-anchor="start">Course creator</text>
+<text x="300" y="520" font-size="14" fill="#1d2125" font-weight="normal" text-anchor="start">CHF 25.00</text>
+<text x="420" y="520" font-size="14" fill="#1d2125" font-weight="normal" text-anchor="start">500</text>
+<text x="500" y="520" font-size="14" fill="#1d2125" font-weight="normal" text-anchor="start">yes</text>
+<rect x="56" y="570" width="135.0" height="32" rx="5" fill="#0f6cbf" stroke="#0f6cbf"/>
+<text x="123.5" y="591" font-size="13.5" fill="#fff" font-weight="600" text-anchor="middle">Save allowances</text>
+<rect x="660" y="320" width="580" height="455" rx="6" fill="#fff" stroke="#dee2e6"/>
+<text x="676" y="350" font-size="15" fill="#1d2125" font-weight="600" text-anchor="start">Audit ledger (latest)</text>
+<rect x="1110" y="330" width="110" height="32" rx="5" fill="#fff" stroke="#6a737b"/>
+<text x="1165.0" y="351" font-size="13.5" fill="#1d2125" font-weight="normal" text-anchor="middle">Export CSV</text>
+<line x1="676" y1="366" x2="1224" y2="366" stroke="#e9ecef"/>
+<text x="676" y="392" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">14.12. 09:42</text>
+<text x="790" y="392" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">Lena Müller</text>
+<text x="920" y="392" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">generate</text>
+<text x="1020" y="392" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">ollama</text>
+<text x="1224" y="392" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="end">CHF 0.00</text>
+<line x1="676" y1="406" x2="1224" y2="406" stroke="#e9ecef"/>
+<text x="676" y="432" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">14.12. 09:15</text>
+<text x="790" y="432" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">James Carter</text>
+<text x="920" y="432" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">forge</text>
+<text x="1020" y="432" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">–</text>
+<text x="1224" y="432" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="end">CHF 0.00</text>
+<line x1="676" y1="446" x2="1224" y2="446" stroke="#e9ecef"/>
+<text x="676" y="472" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">13.12. 17:03</text>
+<text x="790" y="472" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">Aylin Yilmaz</text>
+<text x="920" y="472" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">generate</text>
+<text x="1020" y="472" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">azureai</text>
+<text x="1224" y="472" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="end">CHF 0.38</text>
+<line x1="676" y1="486" x2="1224" y2="486" stroke="#e9ecef"/>
+<text x="676" y="512" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">13.12. 16:51</text>
+<text x="790" y="512" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">GradeFlow</text>
+<text x="920" y="512" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">draft</text>
+<text x="1020" y="512" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">azureai</text>
+<text x="1224" y="512" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="end">CHF 0.01</text>
+<line x1="676" y1="526" x2="1224" y2="526" stroke="#e9ecef"/>
+<text x="676" y="552" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">13.12. 11:20</text>
+<text x="790" y="552" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">Jonas Weber</text>
+<text x="920" y="552" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">regenerate</text>
+<text x="1020" y="552" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">ollama</text>
+<text x="1224" y="552" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="end">CHF 0.00</text>
+<line x1="676" y1="566" x2="1224" y2="566" stroke="#e9ecef"/>
+<text x="676" y="592" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">12.12. 08:05</text>
+<text x="790" y="592" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">automatic</text>
+<text x="920" y="592" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">forge</text>
+<text x="1020" y="592" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="start">–</text>
+<text x="1224" y="592" font-size="13" fill="#1d2125" font-weight="normal" text-anchor="end">CHF 0.00</text>
+</svg>

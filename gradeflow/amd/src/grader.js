@@ -1,0 +1,845 @@
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Keyboard driven grading workspace.
+ *
+ * @module     local_gradeflow/grader
+ * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @author     Fliega
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import Ajax from 'core/ajax';
+import Templates from 'core/templates';
+import Notification from 'core/notification';
+import Pending from 'core/pending';
+import {add as addToast} from 'core/toast';
+import {getStrings} from 'core/str';
+
+const call = (methodname, args) => Promise.resolve(Ajax.call([{methodname, args}])[0]);
+const render = (name, context) => Promise.resolve(Templates.renderForPromise(name, context));
+
+/** @var {Number} Upper limit of prefetched PDF bytes kept in memory. */
+const PDFCACHEBYTES = 150 * 1024 * 1024;
+
+const STRINGS = [
+    'saved', 'savedgrade', 'progresstext', 'draftrestored', 'drafting', 'drafted', 'snippetadded', 'snippetdeleted',
+    'noteadded', 'notedeleted', 'prefssaved', 'rubrictotal', 'status_submitted', 'status_draft', 'status_new',
+    'status_reopened', 'notetype_note', 'notetype_praise', 'notetype_issue', 'scope_personal', 'scope_course',
+    'scope_site', 'graded', 'notsubmitted', 'allgraded',
+];
+
+/**
+ * Workspace state and behaviour.
+ */
+class Workspace {
+    /**
+     * @param {HTMLElement} root
+     * @param {Object} str Loaded language strings.
+     */
+    constructor(root, str) {
+        this.root = root;
+        this.str = str;
+        this.config = JSON.parse(root.dataset.config);
+        this.prefs = this.config.prefs;
+        this.students = [];
+        this.index = -1;
+        this.cache = new Map();
+        this.pdfs = new Map();
+        this.pdfbytes = 0;
+        this.current = null;
+        this.criterion = 0;
+        this.searchTimer = null;
+        this.region = (name) => root.querySelector(`[data-region="lgf-${name}"]`);
+    }
+
+    /**
+     * Load the cohort and open the first student.
+     *
+     * @returns {Promise}
+     */
+    async start() {
+        this.bindStatic();
+        const manifest = await call('local_gradeflow_get_manifest', {cmid: this.config.cmid});
+        this.students = manifest.students;
+        this.renderCohort();
+        this.updateProgress(manifest.graded, manifest.total);
+        if (!this.students.length) {
+            this.region('student').setAttribute('aria-busy', 'false');
+            this.region('student').textContent = this.str.notsubmitted;
+            return;
+        }
+        let start = this.students.findIndex(s => s.userid === this.config.userid);
+        if (start < 0) {
+            start = this.students.findIndex(s => s.submitted && !s.graded);
+        }
+        await this.open(Math.max(0, start));
+    }
+
+    /**
+     * Fill the cohort list.
+     */
+    renderCohort() {
+        const list = this.region('cohort');
+        list.innerHTML = '';
+        this.students.forEach((s, i) => {
+            const li = document.createElement('li');
+            li.className = 'list-group-item list-group-item-action d-flex align-items-center gap-2 p-1 ps-2';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn btn-link btn-sm text-start p-0 me-auto lgf-cohortbtn';
+            btn.dataset.action = 'lgf-open';
+            btn.dataset.index = i;
+            btn.textContent = s.label;
+            const state = document.createElement('span');
+            let badge = 'text-bg-light border';
+            if (s.graded) {
+                badge = 'text-bg-success';
+            } else if (s.submitted) {
+                badge = 'text-bg-warning';
+            }
+            state.className = 'badge ' + badge;
+            state.textContent = s.graded ? this.str.graded : (s.submitted ? this.str.status_submitted : this.str.notsubmitted);
+            li.append(btn, state);
+            list.append(li);
+        });
+    }
+
+    /**
+     * Show the graded count.
+     *
+     * @param {Number} graded
+     * @param {Number} total
+     */
+    updateProgress(graded, total) {
+        const pct = total ? Math.round(graded / total * 100) : 0;
+        const bar = this.region('bar');
+        bar.setAttribute('aria-valuenow', pct);
+        bar.querySelector('.progress-bar').style.width = pct + '%';
+        this.region('progress').textContent = this.str.progresstext
+            .replace('{$a->graded}', graded).replace('{$a->total}', total);
+    }
+
+    /**
+     * Load a student, from the prefetch cache when possible.
+     *
+     * @param {Number} userid
+     * @returns {Promise<Object>}
+     */
+    fetch(userid) {
+        if (!this.cache.has(userid)) {
+            const promise = call('local_gradeflow_get_submission', {cmid: this.config.cmid, userid})
+                .catch(e => {
+                    this.cache.delete(userid);
+                    throw e;
+                });
+            this.cache.set(userid, promise);
+        }
+        return this.cache.get(userid);
+    }
+
+    /**
+     * Open the student at a position of the cohort.
+     *
+     * @param {Number} index
+     * @returns {Promise}
+     */
+    async open(index) {
+        if (index < 0 || index >= this.students.length) {
+            return;
+        }
+        const pending = new Pending('local_gradeflow/open');
+        const panel = this.region('student');
+        panel.setAttribute('aria-busy', 'true');
+        try {
+            this.index = index;
+            const data = await this.fetch(this.students[index].userid);
+            this.current = data;
+            const {html, js} = await render('local_gradeflow/student', this.context(data, 0));
+            await Templates.replaceNodeContents(panel, html, js);
+            this.criterion = 0;
+            this.restoreDraft();
+            this.updateTotal();
+            this.highlightCohort();
+            this.loadSnippets('');
+            this.prefetch();
+            const url = new URL(window.location.href);
+            url.searchParams.set('userid', data.userid);
+            window.history.replaceState(null, '', url);
+        } catch (e) {
+            Notification.exception(e);
+        } finally {
+            panel.setAttribute('aria-busy', 'false');
+            pending.resolve();
+        }
+    }
+
+    /**
+     * Template context for the student panel.
+     *
+     * @param {Object} data Web service result.
+     * @param {Number} fileindex File shown in the viewer.
+     * @returns {Object}
+     */
+    context(data, fileindex) {
+        const files = data.files.map((f, i) => ({...f, index: i, active: i === fileindex}));
+        const file = files[fileindex];
+        return {
+            ...data,
+            statuslabel: this.str['status_' + data.status] || data.status,
+            modified: data.timemodified ? new Date(data.timemodified * 1000).toLocaleString() : '',
+            files,
+            hasfiles: files.length > 0,
+            viewerpdf: file && file.ispdf ? this.pdfUrl(file.url) : null,
+            viewerimage: file && file.isimage ? file.url : null,
+            viewerdownload: file && !file.ispdf && !file.isimage ? file.url : null,
+            empty: !files.length && !data.onlinetext,
+            hasrubric: this.config.hasrubric,
+            criteria: data.criteria.map((c, i) => ({...c, index: i, levels: c.levels.map((l, j) => ({...l, key: j + 1}))})),
+            grade: data.grade === null ? '' : data.grade,
+            maxgrade: this.config.maxgrade,
+            ai: this.config.ai,
+            canshare: this.config.canshare,
+            sitecomments: this.config.sitecomments,
+            notes: data.notes.map(n => ({...n, typelabel: this.str['notetype_' + n.type]})),
+            hasnotes: data.notes.length > 0,
+            notetypes: ['note', 'praise', 'issue'].map(t => ({value: t, label: this.str['notetype_' + t]})),
+        };
+    }
+
+    /**
+     * Mark the open student in the cohort list.
+     */
+    highlightCohort() {
+        this.region('cohort').querySelectorAll('.list-group-item').forEach((li, i) => {
+            li.classList.toggle('active', i === this.index);
+            li.querySelector('button').setAttribute('aria-current', i === this.index ? 'true' : 'false');
+        });
+    }
+
+    /**
+     * Load the next students in the background.
+     */
+    prefetch() {
+        const count = Math.min(this.prefs.prefetchcount, this.config.prefetchmax);
+        for (let i = 1; i <= count; i++) {
+            const s = this.students[this.index + i];
+            if (s) {
+                this.fetch(s.userid)
+                    .then(data => Promise.all(data.files.filter(f => f.ispdf).map(f => this.prefetchPdf(f.url))))
+                    .catch(() => null);
+            }
+        }
+    }
+
+    /**
+     * Download a PDF in the background and keep it as an object URL, so the viewer opens it without
+     * a round trip. The oldest files are dropped when the cache passes its size limit.
+     *
+     * @param {String} url pluginfile URL.
+     * @returns {Promise}
+     */
+    async prefetchPdf(url) {
+        if (this.pdfs.has(url) || !window.fetch || !window.URL || !URL.createObjectURL) {
+            return;
+        }
+        this.pdfs.set(url, null);
+        try {
+            const response = await fetch(url, {credentials: 'same-origin'});
+            if (!response.ok) {
+                this.pdfs.delete(url);
+                return;
+            }
+            const blob = await response.blob();
+            if (blob.size > PDFCACHEBYTES / 4) {
+                this.pdfs.delete(url);
+                return;
+            }
+            this.pdfs.set(url, {objecturl: URL.createObjectURL(blob), size: blob.size});
+            this.pdfbytes += blob.size;
+            for (const [key, entry] of this.pdfs) {
+                if (this.pdfbytes <= PDFCACHEBYTES) {
+                    break;
+                }
+                if (entry && key !== url) {
+                    URL.revokeObjectURL(entry.objecturl);
+                    this.pdfbytes -= entry.size;
+                    this.pdfs.delete(key);
+                }
+            }
+        } catch (e) {
+            // Prefetching is an optimisation; the viewer falls back to the normal URL.
+            this.pdfs.delete(url);
+        }
+    }
+
+    /**
+     * URL for the viewer: the prefetched copy when there is one.
+     *
+     * @param {String} url
+     * @returns {String}
+     */
+    pdfUrl(url) {
+        const entry = this.pdfs.get(url);
+        return entry ? entry.objecturl : url;
+    }
+
+    /**
+     * @returns {String} localStorage key of the open student.
+     */
+    draftKey() {
+        return `local_gradeflow_draft_${this.config.cmid}_${this.current.userid}`;
+    }
+
+    /**
+     * Collect the form state.
+     *
+     * @returns {{levels: Object, grade: String, feedback: String}}
+     */
+    formState() {
+        const form = this.region('gradeform');
+        const levels = {};
+        form.querySelectorAll('input[type=radio]:checked').forEach(r => {
+            levels[r.closest('[data-criterion]').dataset.criterion] = parseInt(r.value, 10);
+        });
+        const grade = form.querySelector('[name=grade]');
+        return {levels, grade: grade ? grade.value : '', feedback: form.querySelector('[name=feedback]').value};
+    }
+
+    /**
+     * Keep unsaved work in the browser so a reload or a slip of J/K loses nothing.
+     */
+    storeDraft() {
+        try {
+            window.localStorage.setItem(this.draftKey(), JSON.stringify({...this.formState(), time: Date.now()}));
+        } catch (e) {
+            // Private windows refuse writes; drafts are a convenience only.
+        }
+    }
+
+    /**
+     * Restore a draft newer than the saved submission state.
+     */
+    restoreDraft() {
+        let draft = null;
+        try {
+            draft = JSON.parse(window.localStorage.getItem(this.draftKey()) || 'null');
+        } catch (e) {
+            draft = null;
+        }
+        if (!draft) {
+            return;
+        }
+        const form = this.region('gradeform');
+        Object.entries(draft.levels || {}).forEach(([crit, level]) => {
+            const input = form.querySelector(`[data-criterion="${crit}"] input[value="${level}"]`);
+            if (input) {
+                input.checked = true;
+            }
+        });
+        const grade = form.querySelector('[name=grade]');
+        if (grade && draft.grade !== undefined) {
+            grade.value = draft.grade;
+        }
+        form.querySelector('[name=feedback]').value = draft.feedback || '';
+        this.region('saved').textContent = this.str.draftrestored;
+    }
+
+    /**
+     * Discard the browser draft of the open student.
+     */
+    clearDraft() {
+        try {
+            window.localStorage.removeItem(this.draftKey());
+        } catch (e) {
+            // Nothing stored.
+        }
+    }
+
+    /**
+     * Show the rubric points of the current selection.
+     */
+    updateTotal() {
+        const total = this.region('total');
+        if (!total || !this.current) {
+            return;
+        }
+        const state = this.formState();
+        let points = 0;
+        let max = 0;
+        this.current.criteria.forEach(c => {
+            max += c.maxscore;
+            const level = c.levels.find(l => l.id === state.levels[c.id]);
+            points += level ? level.score : 0;
+        });
+        total.textContent = this.str.rubrictotal.replace('{$a->points}', points).replace('{$a->max}', max);
+    }
+
+    /**
+     * Validate and save, then move on when the grader wants that.
+     *
+     * @returns {Promise}
+     */
+    async save() {
+        const form = this.region('gradeform');
+        const state = this.formState();
+        let valid = true;
+        form.querySelectorAll('[data-criterion]').forEach(fs => {
+            const missing = !fs.querySelector('input:checked');
+            fs.classList.toggle('is-invalid', missing);
+            fs.setAttribute('aria-invalid', missing ? 'true' : 'false');
+            if (missing && valid) {
+                fs.focus();
+                valid = false;
+            }
+        });
+        const grade = form.querySelector('[name=grade]');
+        if (grade) {
+            const value = grade.value.trim().replace(',', '.');
+            const bad = value !== '' && (isNaN(Number(value)) || Number(value) < 0 || Number(value) > this.config.maxgrade);
+            grade.classList.toggle('is-invalid', bad);
+            grade.setAttribute('aria-invalid', bad ? 'true' : 'false');
+            if (bad && valid) {
+                grade.focus();
+                valid = false;
+            }
+        }
+        if (!valid) {
+            return;
+        }
+        const pending = new Pending('local_gradeflow/save');
+        const button = form.querySelector('[data-action="lgf-save"]');
+        button.disabled = true;
+        try {
+            const result = await call('local_gradeflow_save_grade', {
+                cmid: this.config.cmid,
+                userid: this.current.userid,
+                grade: state.grade,
+                levels: JSON.stringify(state.levels),
+                feedback: state.feedback,
+            });
+            this.clearDraft();
+            this.cache.delete(this.current.userid);
+            this.students[this.index].graded = result.graded;
+            this.renderCohort();
+            this.highlightCohort();
+            this.updateProgress(result.gradedcount, result.total);
+            addToast(this.str.savedgrade.replace('{$a}', this.current.label));
+            this.region('saved').textContent = this.str.saved;
+            if (this.prefs.autoadvance) {
+                const next = this.students.findIndex((s, i) => i > this.index && !s.graded);
+                if (next >= 0) {
+                    await this.open(next);
+                } else if (this.students.every(s => s.graded || !s.submitted)) {
+                    addToast(this.str.allgraded);
+                }
+            }
+        } catch (e) {
+            Notification.exception(e);
+        } finally {
+            button.disabled = false;
+            pending.resolve();
+        }
+    }
+
+    /**
+     * Fill the comment bank list.
+     *
+     * @param {String} query
+     * @returns {Promise}
+     */
+    async loadSnippets(query) {
+        try {
+            const result = await call('local_gradeflow_list_comments', {cmid: this.config.cmid, query});
+            const comments = result.comments.map(c => ({...c, scopelabel: this.str['scope_' + c.scope],
+                fromcourseforge: c.source === 'courseforge'}));
+            const {html, js} = await render('local_gradeflow/snippets', {comments, hascomments: comments.length > 0});
+            const list = this.region('snippets');
+            if (list) {
+                await Templates.replaceNodeContents(list, html, js);
+            }
+        } catch (e) {
+            Notification.exception(e);
+        }
+    }
+
+    /**
+     * Insert a snippet at the cursor of the feedback field.
+     *
+     * @param {HTMLElement} button
+     */
+    insertSnippet(button) {
+        const field = this.region('gradeform').querySelector('[name=feedback]');
+        const text = button.dataset.text;
+        const start = field.selectionStart ?? field.value.length;
+        const end = field.selectionEnd ?? field.value.length;
+        const before = field.value.slice(0, start);
+        const sep = before && !/\s$/.test(before) ? ' ' : '';
+        field.value = before + sep + text + field.value.slice(end);
+        field.focus();
+        field.selectionStart = field.selectionEnd = start + sep.length + text.length;
+        this.storeDraft();
+        call('local_gradeflow_use_comment', {cmid: this.config.cmid, id: parseInt(button.dataset.id, 10)}).catch(() => null);
+    }
+
+    /**
+     * Ask the AI subsystem for a feedback draft.
+     *
+     * @returns {Promise}
+     */
+    async draft() {
+        const pending = new Pending('local_gradeflow/draft');
+        const state = this.formState();
+        const out = this.region('draftstate');
+        out.textContent = this.str.drafting;
+        const notes = this.current.notes.map(n => n.text).join('\n');
+        try {
+            const result = await call('local_gradeflow_draft_feedback', {
+                cmid: this.config.cmid, userid: this.current.userid, levels: JSON.stringify(state.levels), notes,
+                snippets: JSON.stringify([]),
+            });
+            const field = this.region('gradeform').querySelector('[name=feedback]');
+            field.value = field.value.trim() ? field.value.trim() + '\n\n' + result.text : result.text;
+            out.textContent = this.str.drafted;
+            this.storeDraft();
+        } catch (e) {
+            out.textContent = '';
+            Notification.exception(e);
+        } finally {
+            pending.resolve();
+        }
+    }
+
+    /**
+     * Re-render the notes list after a change.
+     *
+     * @param {Array} notes
+     */
+    async refreshNotes(notes) {
+        this.current.notes = notes;
+        this.cache.set(this.current.userid, Promise.resolve(this.current));
+        const state = this.formState();
+        const fileindex = Math.max(0, [...this.root.querySelectorAll('[data-action="lgf-file"]')]
+            .findIndex(b => b.getAttribute('aria-pressed') === 'true'));
+        const {html, js} = await render('local_gradeflow/student', this.context(this.current, fileindex));
+        const tmp = document.createElement('div');
+        tmp.innerHTML = html;
+        this.region('notes').replaceWith(tmp.querySelector('[data-region="lgf-notes"]'));
+        Templates.runTemplateJS(js);
+        // The form keeps its state because only the list is replaced.
+        this.region('gradeform').querySelector('[name=feedback]').value = state.feedback;
+    }
+
+    /**
+     * Add a note.
+     *
+     * @returns {Promise}
+     */
+    async addNote() {
+        const input = this.region('notetext');
+        const text = input.value.trim();
+        if (!text) {
+            input.focus();
+            return;
+        }
+        const pageinput = this.region('page');
+        const page = pageinput ? parseInt(pageinput.value, 10) || 0 : 0;
+        try {
+            const result = await call('local_gradeflow_save_note', {cmid: this.config.cmid, userid: this.current.userid,
+                page, type: this.region('notetype').value, text});
+            input.value = '';
+            await this.refreshNotes(result.notes);
+            addToast(this.str.noteadded);
+        } catch (e) {
+            Notification.exception(e);
+        }
+    }
+
+    /**
+     * Select a level of the active criterion by its number.
+     *
+     * @param {Number} key 1 based.
+     */
+    selectLevel(key) {
+        const fieldsets = this.root.querySelectorAll('[data-criterion]');
+        const fs = fieldsets[this.criterion];
+        if (!fs) {
+            return;
+        }
+        const input = fs.querySelector(`input[data-key="${key}"]`);
+        if (input) {
+            input.checked = true;
+            fs.classList.remove('is-invalid');
+            this.updateTotal();
+            this.storeDraft();
+            if (this.criterion < fieldsets.length - 1) {
+                this.moveCriterion(1);
+            }
+        }
+    }
+
+    /**
+     * Move the active criterion.
+     *
+     * @param {Number} delta
+     */
+    moveCriterion(delta) {
+        const fieldsets = [...this.root.querySelectorAll('[data-criterion]')];
+        if (!fieldsets.length) {
+            return;
+        }
+        this.criterion = Math.max(0, Math.min(fieldsets.length - 1, this.criterion + delta));
+        fieldsets.forEach((fs, i) => fs.classList.toggle('lgf-active', i === this.criterion));
+        fieldsets[this.criterion].focus();
+    }
+
+    /**
+     * Event handlers that live for the whole page.
+     */
+    bindStatic() {
+        this.root.addEventListener('click', (e) => {
+            const target = e.target.closest('[data-action]');
+            if (!target) {
+                return;
+            }
+            const action = target.dataset.action;
+            if (action === 'lgf-toggle') {
+                // Plain toggle instead of the Bootstrap collapse plugin, whose data attributes differ between 4.5 and 5.x.
+                const panel = document.getElementById(target.getAttribute('aria-controls'));
+                const open = !panel.classList.contains('show');
+                panel.classList.toggle('show', open);
+                target.setAttribute('aria-expanded', open ? 'true' : 'false');
+            } else if (action === 'lgf-open') {
+                this.open(parseInt(target.dataset.index, 10));
+            } else if (action === 'lgf-next') {
+                this.open(this.index + 1);
+            } else if (action === 'lgf-prev') {
+                this.open(this.index - 1);
+            } else if (action === 'lgf-file') {
+                this.switchFile(parseInt(target.dataset.index, 10));
+            } else if (action === 'lgf-insert') {
+                this.insertSnippet(target);
+            } else if (action === 'lgf-draft') {
+                this.draft();
+            } else if (action === 'lgf-addnote') {
+                this.addNote();
+            } else if (action === 'lgf-delnote') {
+                this.deleteNote(parseInt(target.dataset.id, 10));
+            } else if (action === 'lgf-addsnippet') {
+                this.addSnippet();
+            } else if (action === 'lgf-delsnippet') {
+                this.deleteSnippet(parseInt(target.dataset.id, 10));
+            }
+        });
+        this.root.addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (e.target.dataset.region === 'lgf-gradeform') {
+                this.save();
+            } else if (e.target.dataset.region === 'lgf-prefs') {
+                this.savePrefs(e.target);
+            }
+        });
+        this.root.addEventListener('change', (e) => {
+            if (e.target.closest('[data-region="lgf-gradeform"]')) {
+                const fs = e.target.closest('[data-criterion]');
+                if (fs) {
+                    fs.classList.remove('is-invalid');
+                    this.criterion = parseInt(fs.dataset.index, 10);
+                }
+                this.updateTotal();
+                this.storeDraft();
+            } else if (e.target.dataset.region === 'lgf-page') {
+                const frame = this.region('pdf');
+                if (frame) {
+                    frame.src = frame.src.split('#')[0] + '#page=' + (parseInt(e.target.value, 10) || 1);
+                }
+            }
+        });
+        this.root.addEventListener('input', (e) => {
+            if (e.target.name === 'feedback' || e.target.name === 'grade') {
+                this.storeDraft();
+            } else if (e.target.dataset.region === 'lgf-search') {
+                clearTimeout(this.searchTimer);
+                this.searchTimer = setTimeout(() => this.loadSnippets(e.target.value.trim()), 250);
+            }
+        });
+        document.addEventListener('keydown', (e) => this.keydown(e));
+    }
+
+    /**
+     * Keyboard shortcuts. Typing in a field only reacts to Ctrl/Cmd+Enter and Escape.
+     *
+     * @param {KeyboardEvent} e
+     */
+    keydown(e) {
+        if (!this.current) {
+            return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+            e.preventDefault();
+            this.save();
+            return;
+        }
+        const typing = e.target.closest('input:not([type=radio]), textarea, select, [contenteditable]');
+        if (e.key === 'Escape' && typing) {
+            e.target.blur();
+            return;
+        }
+        if (typing || e.altKey || e.ctrlKey || e.metaKey) {
+            return;
+        }
+        if (e.key === 'j' || e.key === 'J') {
+            e.preventDefault();
+            this.open(this.index + 1);
+        } else if (e.key === 'k' || e.key === 'K') {
+            e.preventDefault();
+            this.open(this.index - 1);
+        } else if (e.key === ']') {
+            e.preventDefault();
+            this.moveCriterion(1);
+        } else if (e.key === '[') {
+            e.preventDefault();
+            this.moveCriterion(-1);
+        } else if (/^[1-9]$/.test(e.key) && this.config.hasrubric) {
+            e.preventDefault();
+            this.selectLevel(parseInt(e.key, 10));
+        } else if (e.key === '/') {
+            e.preventDefault();
+            const bank = this.region('bank');
+            bank.open = true;
+            this.region('search').focus();
+        }
+    }
+
+    /**
+     * Show another file of the submission.
+     *
+     * @param {Number} index
+     */
+    async switchFile(index) {
+        const state = this.formState();
+        const {html, js} = await render('local_gradeflow/student', this.context(this.current, index));
+        await Templates.replaceNodeContents(this.region('student'), html, js);
+        const form = this.region('gradeform');
+        Object.entries(state.levels).forEach(([crit, level]) => {
+            const input = form.querySelector(`[data-criterion="${crit}"] input[value="${level}"]`);
+            if (input) {
+                input.checked = true;
+            }
+        });
+        const grade = form.querySelector('[name=grade]');
+        if (grade) {
+            grade.value = state.grade;
+        }
+        form.querySelector('[name=feedback]').value = state.feedback;
+        this.updateTotal();
+        this.loadSnippets('');
+    }
+
+    /**
+     * Delete a note.
+     *
+     * @param {Number} id
+     */
+    async deleteNote(id) {
+        try {
+            await call('local_gradeflow_delete_note', {cmid: this.config.cmid, id});
+            await this.refreshNotes(this.current.notes.filter(n => n.id !== id));
+            addToast(this.str.notedeleted);
+        } catch (e) {
+            Notification.exception(e);
+        }
+    }
+
+    /**
+     * Add a snippet to the comment bank.
+     */
+    async addSnippet() {
+        const input = this.region('newsnippet');
+        const text = input.value.trim();
+        if (!text) {
+            input.focus();
+            return;
+        }
+        try {
+            await call('local_gradeflow_save_comment', {cmid: this.config.cmid, text, scope: this.region('scope').value, hint: ''});
+            input.value = '';
+            await this.loadSnippets(this.region('search').value.trim());
+            addToast(this.str.snippetadded);
+        } catch (e) {
+            Notification.exception(e);
+        }
+    }
+
+    /**
+     * Delete a snippet.
+     *
+     * @param {Number} id
+     */
+    async deleteSnippet(id) {
+        try {
+            await call('local_gradeflow_delete_comment', {cmid: this.config.cmid, id});
+            await this.loadSnippets(this.region('search').value.trim());
+            addToast(this.str.snippetdeleted);
+        } catch (e) {
+            Notification.exception(e);
+        }
+    }
+
+    /**
+     * Save the preferences form.
+     *
+     * @param {HTMLFormElement} form
+     */
+    async savePrefs(form) {
+        try {
+            this.prefs = await call('local_gradeflow_save_prefs', {
+                autoadvance: form.querySelector('[name=autoadvance]').checked,
+                aitone: form.querySelector('[name=aitone]').value,
+                prefetchcount: parseInt(form.querySelector('[name=prefetchcount]').value, 10) || 0,
+            });
+            form.querySelector('[name=prefetchcount]').value = this.prefs.prefetchcount;
+            addToast(this.str.prefssaved);
+        } catch (e) {
+            Notification.exception(e);
+        }
+    }
+}
+
+/**
+ * Start the workspace on the page.
+ *
+ * @returns {Promise}
+ */
+export const init = async() => {
+    const root = document.querySelector('[data-region="lgf-workspace"]');
+    if (!root) {
+        return;
+    }
+    const pending = new Pending('local_gradeflow/init');
+    try {
+        const values = await getStrings(STRINGS.map(key => ({key, component: 'local_gradeflow'})));
+        const str = {};
+        STRINGS.forEach((key, i) => {
+            str[key] = values[i];
+        });
+        await new Workspace(root, str).start();
+    } catch (e) {
+        Notification.exception(e);
+    } finally {
+        pending.resolve();
+    }
+};

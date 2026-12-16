@@ -1,0 +1,59 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+    @copyright  2026 Fliega {@link https://github.com/Fliega}
+    @author     Fliega
+    @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+}}
+{{!
+    @template local_pulseboard/bloombars
+
+    Mastery per Bloom level as labelled bars.
+
+    Example context (json):
+    {
+        "levels": [{"label": "Remember", "value": "82 %", "width": 82, "hasdata": true, "low": false,
+                    "bands": [{"band": "exemplary", "label": "Exemplary", "count": 20, "width": 50, "show": true},
+                              {"band": "atrisk", "label": "At risk", "count": 4, "width": 10, "show": true}]},
+                   {"label": "Evaluate", "value": "41 %", "width": 41, "hasdata": true, "low": true},
+                   {"label": "Create", "value": "–", "width": 0, "hasdata": false, "low": false}]
+    }
+}}
+<dl class="lpb-bloom mb-0">
+    {{#levels}}
+    <div class="lpb-bloom-row d-flex align-items-center gap-2 mb-1">
+        <dt class="lpb-bloom-label fw-normal">{{label}}</dt>
+        <dd class="flex-grow-1 mb-0">
+            {{#bands.0}}
+            <div class="progress lpb-bands" title="{{#str}} masterybands, local_pulseboard {{/str}}">
+                {{#bands}}{{#show}}<div class="progress-bar lpb-band-{{band}}" style="width: {{width}}%"><span class="visually-hidden">{{label}}: </span>{{count}}</div>{{/show}}{{/bands}}
+            </div>
+            {{/bands.0}}
+            {{^bands.0}}
+            <div class="progress" aria-hidden="true">
+                <div class="progress-bar{{#low}} bg-warning{{/low}}" style="width: {{width}}%"></div>
+            </div>
+            {{/bands.0}}
+        </dd>
+        <dd class="lpb-bloom-value text-end mb-0">{{value}}{{#low}} <span class="visually-hidden">{{#str}} belowhalf, local_pulseboard {{/str}}</span>{{/low}}</dd>
+    </div>
+    {{/levels}}
+</dl>
+{{#levels.0.bands.0}}
+<ul class="list-inline small text-body-secondary mt-2 mb-0 lpb-legend">
+    {{#levels.0.bands}}<li class="list-inline-item"><span class="lpb-swatch lpb-band-{{band}}" aria-hidden="true"></span> {{label}}</li>{{/levels.0.bands}}
+</ul>
+{{/levels.0.bands.0}}

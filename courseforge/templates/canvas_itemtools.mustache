@@ -1,0 +1,33 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+    @copyright  2026 Fliega {@link https://github.com/Fliega}
+    @author     Fliega
+    @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+}}
+{{!
+    @template local_courseforge/canvas_itemtools
+
+    Move and remove buttons for an item of the staging canvas. Keyboard friendly alternative to drag and drop.
+
+    Example context (json):
+    {"path": "sections.0", "first": true, "last": false}
+}}
+<span class="lcf-tools btn-group btn-group-sm" role="group" aria-label="{{#str}} itemtools, local_courseforge {{/str}}">
+    <button type="button" class="btn btn-outline-secondary" data-action="lcf-move" data-dir="-1" data-path="{{path}}" {{#first}}disabled{{/first}} title="{{#str}} moveup {{/str}}"><span aria-hidden="true">&uarr;</span><span class="visually-hidden">{{#str}} moveup {{/str}}</span></button>
+    <button type="button" class="btn btn-outline-secondary" data-action="lcf-move" data-dir="1" data-path="{{path}}" {{#last}}disabled{{/last}} title="{{#str}} movedown {{/str}}"><span aria-hidden="true">&darr;</span><span class="visually-hidden">{{#str}} movedown {{/str}}</span></button>
+    <button type="button" class="btn btn-outline-danger" data-action="lcf-remove" data-path="{{path}}" title="{{#str}} remove {{/str}}"><span aria-hidden="true">&times;</span><span class="visually-hidden">{{#str}} remove {{/str}}</span></button>
+</span>

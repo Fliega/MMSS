@@ -1,0 +1,161 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+    @copyright  2026 Fliega {@link https://github.com/Fliega}
+    @author     Fliega
+    @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+}}
+{{!
+    @template local_courseforge/governance
+
+    AI governance and allowance console.
+
+    Example context (json):
+    {
+        "sesskey": "abc", "actionurl": "#", "monthspend": "1,420.50", "monthcap": "3,000.00", "monthpct": 47,
+        "currency": "CHF", "calls": 312, "blueprints": 48, "forgeruns": 40, "forgeditems": 1240, "aiavailable": true,
+        "providers": [{"name": "Azure AI API provider", "local": false}, {"name": "Ollama API provider", "local": true}],
+        "hasproviders": true, "localonly": false, "piiredaction": true, "restrictedlocalonly": true,
+        "aisettingsurl": "#", "settingsurl": "#",
+        "quotas": [{"roleid": 3, "name": "Teacher", "configured": true, "cap": "15.00", "itemcap": 200, "external": true}],
+        "departments": [{"name": "Life Sciences", "cost": "820.00", "calls": 120, "pct": 58}], "hasdepartments": true,
+        "ledger": [{"time": "13/12/26, 10:50", "user": "Lena Müller", "courseid": 104, "component": "local_courseforge",
+            "action": "generate", "model": "gpt-4o", "tokens": 12000, "items": 0, "cost": "0.0640 CHF", "redacted": 3,
+            "status": "success", "failed": false, "hash": "a1b2c3d4e5f6"}],
+        "hasledger": true, "verification": null
+    }
+}}
+<div class="lcf-governance">
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
+            <div class="small text-body-secondary">{{#str}} kpi_monthspend, local_courseforge {{/str}}</div>
+            <div class="fs-4 fw-bold">{{monthspend}} {{currency}}</div>
+            {{#monthcap}}
+            <div class="progress mt-1" role="progressbar" aria-label="{{#str}} kpi_monthspend, local_courseforge {{/str}}" aria-valuenow="{{monthpct}}" aria-valuemin="0" aria-valuemax="100" style="height: 6px;">
+                <div class="progress-bar" style="width: {{monthpct}}%"></div>
+            </div>
+            <div class="small">{{#str}} ofcap, local_courseforge, {"cap": {{#quote}}{{monthcap}}{{/quote}}, "pct": {{monthpct}}} {{/str}}</div>
+            {{/monthcap}}
+            <div class="small text-body-secondary">{{#str}} aicalls, local_courseforge, {{calls}} {{/str}}</div>
+        </div></div></div>
+        <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
+            <div class="small text-body-secondary">{{#str}} kpi_providers, local_courseforge {{/str}}</div>
+            {{#hasproviders}}<ol class="small ps-3 mb-0">{{#providers}}<li>{{name}} {{#local}}<span class="badge text-bg-success">{{#str}} onpremise, local_courseforge {{/str}}</span>{{/local}}</li>{{/providers}}</ol>
+            <div class="small text-body-secondary mt-1">{{#str}} failoverorder, local_courseforge {{/str}}</div>{{/hasproviders}}
+            {{^hasproviders}}<div class="text-danger small">{{#str}} noaiwarning, local_courseforge {{/str}}</div>{{/hasproviders}}
+            <a class="small" href="{{aisettingsurl}}">{{#str}} configureai, local_courseforge {{/str}}</a>
+        </div></div></div>
+        <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
+            <div class="small text-body-secondary">{{#str}} kpi_forged, local_courseforge {{/str}}</div>
+            <div class="fs-4 fw-bold">{{forgeditems}}</div>
+            <div class="small text-body-secondary">{{#str}} kpi_forgeddetail, local_courseforge, {"blueprints": {{blueprints}}, "runs": {{forgeruns}}} {{/str}}</div>
+        </div></div></div>
+        <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
+            <div class="small text-body-secondary">{{#str}} kpi_privacy, local_courseforge {{/str}}</div>
+            <ul class="list-unstyled small mb-1">
+                <li>{{#piiredaction}}<span class="text-success" aria-hidden="true">&#10003;</span>{{/piiredaction}}{{^piiredaction}}<span class="text-danger" aria-hidden="true">&#10007;</span>{{/piiredaction}} {{#str}} piiredaction, local_courseforge {{/str}}: {{#piiredaction}}{{#str}} on, local_courseforge {{/str}}{{/piiredaction}}{{^piiredaction}}{{#str}} off, local_courseforge {{/str}}{{/piiredaction}}</li>
+                <li>{{#restrictedlocalonly}}<span class="text-success" aria-hidden="true">&#10003;</span>{{/restrictedlocalonly}}{{^restrictedlocalonly}}<span class="text-danger" aria-hidden="true">&#10007;</span>{{/restrictedlocalonly}} {{#str}} restrictedlocalonly, local_courseforge {{/str}}: {{#restrictedlocalonly}}{{#str}} on, local_courseforge {{/str}}{{/restrictedlocalonly}}{{^restrictedlocalonly}}{{#str}} off, local_courseforge {{/str}}{{/restrictedlocalonly}}</li>
+                <li>{{#localonly}}{{#str}} routinglocal, local_courseforge {{/str}}{{/localonly}}{{^localonly}}{{#str}} routingexternal, local_courseforge {{/str}}{{/localonly}}</li>
+            </ul>
+            <a class="small" href="{{settingsurl}}">{{#str}} settings {{/str}}</a>
+        </div></div></div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-12 col-xl-5">
+            <section class="card" aria-labelledby="lcf-quotas-heading">
+                <div class="card-body">
+                    <h3 class="h6" id="lcf-quotas-heading">{{#str}} roleallowances, local_courseforge {{/str}}</h3>
+                    <p class="small text-body-secondary">{{#str}} roleallowances_help, local_courseforge, {{currency}} {{/str}}</p>
+                    <form method="post" action="{{actionurl}}">
+                        <input type="hidden" name="sesskey" value="{{sesskey}}">
+                        <input type="hidden" name="action" value="savequotas">
+                        <table class="table table-sm align-middle">
+                            <thead><tr>
+                                <th scope="col">{{#str}} role {{/str}}</th>
+                                <th scope="col">{{#str}} dailycap, local_courseforge {{/str}}</th>
+                                <th scope="col">{{#str}} dailyitemcap, local_courseforge {{/str}}</th>
+                                <th scope="col">{{#str}} externalai, local_courseforge {{/str}}</th>
+                            </tr></thead>
+                            <tbody>
+                            {{#quotas}}
+                                <tr>
+                                    <th scope="row" class="fw-normal">{{name}}</th>
+                                    <td><input type="text" inputmode="decimal" class="form-control form-control-sm lcf-mark" name="cap[{{roleid}}]" value="{{cap}}" aria-label="{{#str}} dailycap, local_courseforge {{/str}} {{name}}"></td>
+                                    <td><input type="number" min="0" class="form-control form-control-sm lcf-mark" name="itemcap[{{roleid}}]" value="{{itemcap}}" aria-label="{{#str}} dailyitemcap, local_courseforge {{/str}} {{name}}"></td>
+                                    <td><input type="checkbox" class="form-check-input" name="external[{{roleid}}]" value="1" {{#external}}checked{{/external}} aria-label="{{#str}} externalai, local_courseforge {{/str}} {{name}}"></td>
+                                </tr>
+                            {{/quotas}}
+                            </tbody>
+                        </table>
+                        <button type="submit" class="btn btn-primary btn-sm">{{#str}} savechanges {{/str}}</button>
+                    </form>
+                </div>
+            </section>
+        </div>
+        <div class="col-12 col-xl-7">
+            <section class="card mb-3" aria-labelledby="lcf-dept-heading">
+                <div class="card-body">
+                    <h3 class="h6" id="lcf-dept-heading">{{#str}} spendbycategory, local_courseforge {{/str}}</h3>
+                    {{^hasdepartments}}<p class="small text-body-secondary mb-0">{{#str}} nospend, local_courseforge {{/str}}</p>{{/hasdepartments}}
+                    {{#departments}}
+                    <div class="d-flex justify-content-between small"><span>{{name}}</span><span>{{cost}} {{currency}} ({{calls}})</span></div>
+                    <div class="progress mb-2" role="progressbar" aria-label="{{name}}" aria-valuenow="{{pct}}" aria-valuemin="0" aria-valuemax="100" style="height: 6px;"><div class="progress-bar" style="width: {{pct}}%"></div></div>
+                    {{/departments}}
+                </div>
+            </section>
+            <section class="card" aria-labelledby="lcf-ledger-heading">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <h3 class="h6 mb-0" id="lcf-ledger-heading">{{#str}} auditledger, local_courseforge {{/str}}</h3>
+                        <div class="d-flex gap-2">
+                            <form method="post" action="{{actionurl}}"><input type="hidden" name="sesskey" value="{{sesskey}}"><input type="hidden" name="action" value="verify"><button class="btn btn-sm btn-outline-secondary" type="submit">{{#str}} verifyledger, local_courseforge {{/str}}</button></form>
+                            <form method="post" action="{{actionurl}}"><input type="hidden" name="sesskey" value="{{sesskey}}"><input type="hidden" name="action" value="export"><button class="btn btn-sm btn-outline-secondary" type="submit">{{#str}} exportcsv, local_courseforge {{/str}}</button></form>
+                        </div>
+                    </div>
+                    {{#verification}}
+                        {{#intact}}<div class="alert alert-success small" role="status">{{#str}} ledgerintact, local_courseforge, {{checked}} {{/str}}</div>{{/intact}}
+                        {{^intact}}<div class="alert alert-danger small" role="alert">{{#str}} ledgerbroken, local_courseforge, {{brokenid}} {{/str}}</div>{{/intact}}
+                    {{/verification}}
+                    {{^hasledger}}<p class="small text-body-secondary mb-0">{{#str}} noledger, local_courseforge {{/str}}</p>{{/hasledger}}
+                    {{#hasledger}}
+                    <div class="table-responsive">
+                        <table class="table table-sm small generaltable">
+                            <thead><tr>
+                                <th scope="col">{{#str}} time {{/str}}</th><th scope="col">{{#str}} user {{/str}}</th>
+                                <th scope="col">{{#str}} course {{/str}}</th><th scope="col">{{#str}} action {{/str}}</th>
+                                <th scope="col">{{#str}} model, local_courseforge {{/str}}</th><th scope="col" class="text-end">{{#str}} tokens, local_courseforge {{/str}}</th>
+                                <th scope="col" class="text-end">{{#str}} cost, local_courseforge {{/str}}</th><th scope="col" class="text-end">{{#str}} redactions, local_courseforge {{/str}}</th>
+                                <th scope="col">{{#str}} hash, local_courseforge {{/str}}</th>
+                            </tr></thead>
+                            <tbody>
+                            {{#ledger}}
+                                <tr {{#failed}}class="table-warning"{{/failed}}>
+                                    <td>{{time}}</td><td>{{user}}</td><td>{{courseid}}</td>
+                                    <td>{{action}}<div class="text-body-secondary">{{component}}</div></td>
+                                    <td>{{model}}</td><td class="text-end">{{tokens}}</td><td class="text-end">{{cost}}</td>
+                                    <td class="text-end">{{redacted}}</td><td><code>{{hash}}</code></td>
+                                </tr>
+                            {{/ledger}}
+                            </tbody>
+                        </table>
+                    </div>
+                    {{/hasledger}}
+                </div>
+            </section>
+        </div>
+    </div>
+</div>

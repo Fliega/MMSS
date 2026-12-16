@@ -1,0 +1,98 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Supportive messages from teachers to students.
+ *
+ * @package    local_pulseboard
+ * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @author     Fliega
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+namespace local_pulseboard;
+
+use local_pulseboard\event\nudge_sent;
+
+/**
+ * Sends nudges through the Moodle messaging API. A student gets at most one nudge per course within
+ * the cool-down period, whoever sends it, so a busy watchlist cannot flood a student's inbox.
+ *
+ * @package    local_pulseboard
+ */
+final class nudge_service {
+    /**
+     * Send a nudge to students of a course.
+     *
+     * @param int $courseid
+     * @param int[] $userids
+     * @param string $text Plain text written by the teacher.
+     * @return array{sent: int[], skipped: int[]}
+     */
+    public static function send(int $courseid, array $userids, string $text): array {
+        global $DB, $USER;
+        $context = \context_course::instance($courseid);
+        require_capability('local/pulseboard:intervene', $context);
+        $text = trim($text);
+        if ($text === '' || \core_text::strlen($text) > 2000) {
+            throw new \moodle_exception('error:nudgelength', 'local_pulseboard');
+        }
+        $students = array_flip(risk_scorer::students($context));
+        $configured = get_config('local_pulseboard', 'nudgecooldown');
+        $cooldown = $configured === false ? 7 : (int)$configured;
+        $since = time() - $cooldown * DAYSECS;
+        $course = get_course($courseid);
+        $coursename = format_string($course->fullname, true, ['context' => $context]);
+        $result = ['sent' => [], 'skipped' => []];
+        foreach (array_unique(array_map('intval', $userids)) as $userid) {
+            if (
+                !isset($students[$userid]) || ($cooldown > 0 && $DB->record_exists_select(
+                    'local_pulseboard_nudges',
+                    'courseid = ? AND userid = ? AND timecreated > ?',
+                    [$courseid, $userid, $since]
+                ))
+            ) {
+                $result['skipped'][] = $userid;
+                continue;
+            }
+            $message = new \core\message\message();
+            $message->component = 'local_pulseboard';
+            $message->name = 'nudge';
+            $message->userfrom = $USER;
+            $message->userto = \core_user::get_user($userid);
+            $message->subject = get_string('nudge_subject', 'local_pulseboard', $coursename);
+            $message->fullmessage = $text;
+            $message->fullmessageformat = FORMAT_PLAIN;
+            $message->fullmessagehtml = text_to_html(s($text), false, false, true);
+            $message->smallmessage = shorten_text($text, 120);
+            // Plugin providers are notifications; the teacher stays the visible sender.
+            $message->notification = 1;
+            $message->courseid = $courseid;
+            $message->contexturl = (new \moodle_url('/course/view.php', ['id' => $courseid]))->out(false);
+            $message->contexturlname = $coursename;
+            if (!message_send($message)) {
+                $result['skipped'][] = $userid;
+                continue;
+            }
+            $score = (int)$DB->get_field('local_pulseboard_risk', 'score', ['courseid' => $courseid, 'userid' => $userid]);
+            $id = $DB->insert_record('local_pulseboard_nudges', (object)['courseid' => $courseid, 'userid' => $userid,
+                'senderid' => (int)$USER->id, 'riskscore' => $score, 'timecreated' => time()]);
+            nudge_sent::fire($context, $id, [], $userid);
+            $result['sent'][] = $userid;
+        }
+        return $result;
+    }
+}

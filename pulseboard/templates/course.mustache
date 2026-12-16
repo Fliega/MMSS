@@ -1,0 +1,142 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+    @copyright  2026 Fliega {@link https://github.com/Fliega}
+    @author     Fliega
+    @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+}}
+{{!
+    @template local_pulseboard/course
+
+    Course dashboard.
+
+    Example context (json):
+    {
+        "courseid": 2, "contextid": 30, "lastcomputed": "14/12/26, 02:13",
+        "kpis": [{"label": "Students", "value": 48}],
+        "levels": [{"label": "Apply", "value": "64 %", "width": 64, "hasdata": true, "low": false}],
+        "hasmastery": true, "canwatch": true, "cannudge": true, "candigest": true, "digestoptions": [{"value": "off", "label": "Off", "selected": true}],
+        "courseforge": {"url": "#", "level": "Evaluate"}, "gradeflow": {"url": "#"},
+        "haswatchlist": true, "watchmore": 0, "pseudonymised": false,
+        "watchlist": [{"userid": 5, "name": "Jonas Weber", "score": 72, "band": "high", "bandlabel": "High", "high": true,
+                       "factors": [{"label": "Engagement", "points": "28.0", "detail": "3 actions in 14 days, median 41", "major": true}]}],
+        "hasheatmap": true, "bloomheaders": [{"label": "Apply"}],
+        "heatmap": [{"name": "Jonas Weber", "userid": 5, "cells": [{"value": "40 %", "heat": "2"}]}]
+    }
+}}
+<div class="lpb-dashboard" data-region="lpb-dashboard" data-contextid="{{contextid}}" data-courseid="{{courseid}}">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <h2 class="h3 mb-0 me-auto">{{#str}} coursedashboard, local_pulseboard {{/str}}</h2>
+        {{#lastcomputed}}<span class="small text-body-secondary">{{#str}} lastcomputed, local_pulseboard, {{lastcomputed}} {{/str}}</span>{{/lastcomputed}}
+        {{#candigest}}
+        <div class="d-flex align-items-center gap-2">
+            <label class="small mb-0" for="lpb-digest">{{#str}} digest, local_pulseboard {{/str}}</label>
+            <select class="form-select form-select-sm lpb-digest" id="lpb-digest" data-action="lpb-digest">
+                {{#digestoptions}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/digestoptions}}
+            </select>
+        </div>
+        {{/candigest}}
+    </div>
+
+    {{> local_pulseboard/kpis }}
+
+    <div class="row g-3 mb-3">
+        <section class="col-12 col-lg-6" aria-labelledby="lpb-bloomhead">
+            <div class="card h-100"><div class="card-body">
+                <h3 class="h5" id="lpb-bloomhead">{{#str}} bloommastery, local_pulseboard {{/str}}</h3>
+                {{#hasmastery}}{{> local_pulseboard/bloombars }}{{/hasmastery}}
+                {{^hasmastery}}<p class="text-body-secondary mb-0">{{#str}} nomastery, local_pulseboard {{/str}}</p>{{/hasmastery}}
+            </div></div>
+        </section>
+        <section class="col-12 col-lg-6" aria-labelledby="lpb-nexthead">
+            <div class="card h-100"><div class="card-body">
+                <h3 class="h5" id="lpb-nexthead">{{#str}} nextsteps, local_pulseboard {{/str}}</h3>
+                <ul class="mb-0">
+                    {{#courseforge}}<li><a href="{{url}}">{{#str}} suggest_courseforge, local_pulseboard, {{level}} {{/str}}</a></li>{{/courseforge}}
+                    {{#gradeflow}}<li><a href="{{url}}">{{#str}} suggest_gradeflow, local_pulseboard {{/str}}</a></li>{{/gradeflow}}
+                    {{#canwatch}}<li><a href="#lpb-watchhead">{{#str}} suggest_watchlist, local_pulseboard {{/str}}</a></li>{{/canwatch}}
+                    <li class="text-body-secondary">{{#str}} suggest_tags, local_pulseboard {{/str}}</li>
+                </ul>
+            </div></div>
+        </section>
+    </div>
+
+    {{#canwatch}}
+    <section class="card mb-3" aria-labelledby="lpb-watchhead">
+        <div class="card-body">
+            <h3 class="h5" id="lpb-watchhead">{{#str}} watchlist, local_pulseboard {{/str}}</h3>
+            <p class="small text-body-secondary">{{#str}} watchlist_intro, local_pulseboard {{/str}}{{#pseudonymised}} {{#str}} pseudonymised, local_pulseboard {{/str}}{{/pseudonymised}}</p>
+            {{^haswatchlist}}<p class="mb-0">{{#str}} watchlist_empty, local_pulseboard {{/str}}</p>{{/haswatchlist}}
+            {{#haswatchlist}}
+            <div class="table-responsive">
+                <table class="table table-sm align-middle generaltable lpb-watch">
+                    <thead><tr>
+                        {{#cannudge}}<th scope="col"><input type="checkbox" class="form-check-input" data-action="lpb-selectall" aria-label="{{#str}} selectall, local_pulseboard {{/str}}"></th>{{/cannudge}}
+                        <th scope="col">{{#str}} student, local_pulseboard {{/str}}</th>
+                        <th scope="col" class="text-end">{{#str}} riskscore, local_pulseboard {{/str}}</th>
+                        <th scope="col">{{#str}} why, local_pulseboard {{/str}}</th>
+                    </tr></thead>
+                    <tbody>
+                    {{#watchlist}}
+                    <tr>
+                        {{#cannudge}}<td><input type="checkbox" class="form-check-input" name="lpb-student" value="{{userid}}" aria-label="{{#str}} selectstudent, local_pulseboard, {{name}} {{/str}}"></td>{{/cannudge}}
+                        <th scope="row">{{name}}</th>
+                        <td class="text-end text-nowrap"><span class="badge {{#high}}text-bg-danger{{/high}}{{^high}}text-bg-warning{{/high}}">{{bandlabel}}</span> {{score}}</td>
+                        <td>
+                            <ul class="list-unstyled mb-0 small">
+                                {{#factors}}<li{{#major}} class="fw-bold"{{/major}}>{{label}}: {{points}} · {{detail}}</li>{{/factors}}
+                            </ul>
+                        </td>
+                    </tr>
+                    {{/watchlist}}
+                    </tbody>
+                </table>
+            </div>
+            {{#watchmore}}<p class="small text-body-secondary">{{#str}} watchmore, local_pulseboard, {{watchmore}} {{/str}}</p>{{/watchmore}}
+            {{#cannudge}}
+            <form class="lpb-nudge mt-2" data-region="lpb-nudge" novalidate>
+                <label class="form-label" for="lpb-nudgetext">{{#str}} nudge_label, local_pulseboard {{/str}}</label>
+                <textarea class="form-control mb-2" id="lpb-nudgetext" name="message" rows="3" maxlength="2000"
+                          aria-describedby="lpb-nudgehelp lpb-nudgeerror">{{#str}} nudge_default, local_pulseboard {{/str}}</textarea>
+                <div class="invalid-feedback" id="lpb-nudgeerror">{{#str}} error:nudgeselect, local_pulseboard {{/str}}</div>
+                <div class="form-text mb-2" id="lpb-nudgehelp">{{#str}} nudge_help, local_pulseboard {{/str}}</div>
+                <button type="submit" class="btn btn-primary btn-sm">{{#str}} nudge_send, local_pulseboard {{/str}}</button>
+            </form>
+            {{/cannudge}}
+            {{/haswatchlist}}
+        </div>
+    </section>
+
+    {{#hasheatmap}}
+    <section class="card mb-3" aria-labelledby="lpb-heathead">
+        <div class="card-body">
+            <h3 class="h5" id="lpb-heathead">{{#str}} heatmap, local_pulseboard {{/str}}</h3>
+            <div class="table-responsive">
+                <table class="table table-sm lpb-heatmap mb-0">
+                    <thead><tr><th scope="col">{{#str}} student, local_pulseboard {{/str}}</th>
+                        {{#bloomheaders}}<th scope="col" class="text-center">{{label}}</th>{{/bloomheaders}}</tr></thead>
+                    <tbody>
+                    {{#heatmap}}
+                    <tr><th scope="row">{{name}}</th>{{#cells}}<td class="text-center lpb-heat-{{heat}}">{{value}}</td>{{/cells}}</tr>
+                    {{/heatmap}}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+    {{/hasheatmap}}
+    {{/canwatch}}
+</div>

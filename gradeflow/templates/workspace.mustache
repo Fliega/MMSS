@@ -1,0 +1,108 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+    @copyright  2026 Fliega {@link https://github.com/Fliega}
+    @author     Fliega
+    @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+}}
+{{!
+    @template local_gradeflow/workspace
+
+    Grading workspace shell. The cohort and the student panel are filled by local_gradeflow/grader.
+
+    Example context (json):
+    {
+        "name": "Essay: Hypothesentests",
+        "config": "{}",
+        "blind": false,
+        "hasrubric": true,
+        "ai": true,
+        "canshare": true,
+        "sitecomments": false,
+        "prefs": {"autoadvance": true, "aitone": "warm", "prefetchcount": 2},
+        "tones": [{"value": "warm", "label": "Warm", "selected": true}],
+        "prefetchmax": 5,
+        "assignurl": "#",
+        "calibrationurl": "#",
+        "pulseboardurl": null
+    }
+}}
+<div class="lgf-workspace" data-region="lgf-workspace" data-config="{{config}}">
+    <div class="lgf-toolbar d-flex flex-wrap align-items-center gap-2 mb-3">
+        <h2 class="h4 mb-0 me-auto">{{name}}
+            {{#blind}}<span class="badge text-bg-info ms-2">{{#str}} blindmarking, local_gradeflow {{/str}}</span>{{/blind}}
+        </h2>
+        <span class="text-body-secondary small" data-region="lgf-progress" aria-live="polite"></span>
+        <div class="btn-group" role="group" aria-label="{{#str}} navigation, local_gradeflow {{/str}}">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-action="lgf-prev" title="{{#str}} previous, local_gradeflow {{/str}} (K)">
+                {{#pix}} t/left, core, {{#str}} previous, local_gradeflow {{/str}} {{/pix}}</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-action="lgf-next" title="{{#str}} next, local_gradeflow {{/str}} (J)">
+                {{#pix}} t/right, core, {{#str}} next, local_gradeflow {{/str}} {{/pix}}</button>
+        </div>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-action="lgf-toggle"
+                aria-expanded="false" aria-controls="lgf-prefs">{{#str}} preferences, local_gradeflow {{/str}}</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-action="lgf-toggle"
+                aria-expanded="false" aria-controls="lgf-keys">{{#str}} shortcuts, local_gradeflow {{/str}}</button>
+        {{#calibrationurl}}<a class="btn btn-outline-secondary btn-sm" href="{{calibrationurl}}">{{#str}} calibration, local_gradeflow {{/str}}</a>{{/calibrationurl}}
+        {{#pulseboardurl}}<a class="btn btn-outline-secondary btn-sm" href="{{pulseboardurl}}">{{#str}} openpulseboard, local_gradeflow {{/str}}</a>{{/pulseboardurl}}
+        <a class="btn btn-link btn-sm" href="{{assignurl}}">{{#str}} coregrading, local_gradeflow {{/str}}</a>
+    </div>
+
+    <div class="collapse mb-3" id="lgf-prefs">
+        <form class="card card-body lgf-prefs row g-2 flex-row align-items-end" data-region="lgf-prefs">
+            <div class="col-auto form-check form-switch ms-2">
+                <input class="form-check-input" type="checkbox" id="lgf-autoadvance" name="autoadvance" {{#prefs.autoadvance}}checked{{/prefs.autoadvance}}>
+                <label class="form-check-label" for="lgf-autoadvance">{{#str}} autoadvance, local_gradeflow {{/str}}</label>
+            </div>
+            <div class="col-auto">
+                <label class="form-label" for="lgf-aitone">{{#str}} aitone, local_gradeflow {{/str}}</label>
+                <select class="form-select form-select-sm" id="lgf-aitone" name="aitone">
+                    {{#tones}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/tones}}
+                </select>
+            </div>
+            <div class="col-auto">
+                <label class="form-label" for="lgf-prefetch">{{#str}} prefetchcount, local_gradeflow {{/str}}</label>
+                <input class="form-control form-control-sm lgf-num" type="number" min="0" max="{{prefetchmax}}" id="lgf-prefetch"
+                       name="prefetchcount" value="{{prefs.prefetchcount}}">
+            </div>
+            <div class="col-auto"><button type="submit" class="btn btn-secondary btn-sm">{{#str}} savechanges, core {{/str}}</button></div>
+        </form>
+    </div>
+
+    <div class="collapse mb-3" id="lgf-keys">
+        <div class="card card-body">
+            <dl class="row mb-0 small lgf-keys">
+                <dt class="col-sm-3"><kbd>J</kbd> / <kbd>K</kbd></dt><dd class="col-sm-9">{{#str}} key_nextprev, local_gradeflow {{/str}}</dd>
+                <dt class="col-sm-3"><kbd>[</kbd> / <kbd>]</kbd></dt><dd class="col-sm-9">{{#str}} key_criterion, local_gradeflow {{/str}}</dd>
+                <dt class="col-sm-3"><kbd>1</kbd> … <kbd>9</kbd></dt><dd class="col-sm-9">{{#str}} key_level, local_gradeflow {{/str}}</dd>
+                <dt class="col-sm-3"><kbd>/</kbd></dt><dd class="col-sm-9">{{#str}} key_search, local_gradeflow {{/str}}</dd>
+                <dt class="col-sm-3"><kbd>Ctrl</kbd> + <kbd>Enter</kbd></dt><dd class="col-sm-9">{{#str}} key_save, local_gradeflow {{/str}}</dd>
+                <dt class="col-sm-3"><kbd>Esc</kbd></dt><dd class="col-sm-9">{{#str}} key_escape, local_gradeflow {{/str}}</dd>
+            </dl>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <nav class="col-12 col-lg-3 col-xl-2" aria-label="{{#str}} students, local_gradeflow {{/str}}">
+            <div class="progress mb-2 lgf-bar" role="progressbar" aria-label="{{#str}} progress, local_gradeflow {{/str}}"
+                 aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-region="lgf-bar"><div class="progress-bar"></div></div>
+            <ul class="list-group lgf-cohort" data-region="lgf-cohort"></ul>
+        </nav>
+        <div class="col-12 col-lg-9 col-xl-10" data-region="lgf-student" aria-live="polite" aria-busy="true">
+            <div class="text-center p-5">{{> core/loading }}</div>
+        </div>
+    </div>
+</div>

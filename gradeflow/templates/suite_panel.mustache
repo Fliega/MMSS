@@ -1,0 +1,70 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+    @copyright  2026 Fliega {@link https://github.com/Fliega}
+    @author     Fliega
+    @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+}}
+{{!
+    @template local_gradeflow/suite_panel
+
+    Shows the three plugins of the Moodle Modular Studio Suite and how to reach them.
+
+    Context variables required for this template:
+    * compact - bool, compact footer variant
+    * members - array of suite members
+    * hasmissing - bool, at least one member is not installed
+    * projecturl - string
+
+    Example context (json):
+    {
+        "compact": false,
+        "hasmissing": true,
+        "projecturl": "https://github.com/Fliega/mmss",
+        "members": [
+            {"name": "CourseForge", "step": 1, "role": "Design and build", "description": "AI course and question bank studio.",
+             "component": "local_gradeflow", "isself": true, "installed": true, "available": true, "disabled": false,
+             "url": "https://example.com/local/courseforge/studio.php?courseid=2"},
+            {"name": "GradeFlow", "step": 2, "role": "Grade and coach", "description": "Keyboard-first grading.",
+             "component": "local_gradeflow", "isself": false, "installed": false, "available": false, "disabled": false, "url": null}
+        ]
+    }
+}}
+<section class="mmss-suite-panel {{#compact}}mmss-suite-panel--compact{{/compact}} card mt-4" aria-labelledby="mmss-suite-{{uniqid}}">
+    <div class="card-body">
+        <h3 class="h6 card-title" id="mmss-suite-{{uniqid}}">{{#str}} suite_title, local_gradeflow {{/str}}</h3>
+        {{^compact}}<p class="text-body-secondary small mb-3">{{#str}} suite_intro, local_gradeflow {{/str}}</p>{{/compact}}
+        <ol class="mmss-suite-steps list-unstyled d-flex flex-wrap gap-2 mb-0">
+            {{#members}}
+            <li class="mmss-suite-step flex-fill border rounded p-2 {{#isself}}mmss-suite-step--self{{/isself}}">
+                <div class="d-flex align-items-center justify-content-between gap-2">
+                    <span class="fw-bold">{{step}}. {{name}}</span>
+                    {{#isself}}<span class="badge text-bg-primary">{{#str}} suite_thisplugin, local_gradeflow {{/str}}</span>{{/isself}}
+                    {{^isself}}
+                        {{#available}}<span class="badge text-bg-success">{{#str}} suite_installed, local_gradeflow {{/str}}</span>{{/available}}
+                        {{#disabled}}<span class="badge text-bg-warning">{{#str}} suite_disabled, local_gradeflow {{/str}}</span>{{/disabled}}
+                        {{^installed}}<span class="badge text-bg-secondary">{{#str}} suite_notinstalled, local_gradeflow {{/str}}</span>{{/installed}}
+                    {{/isself}}
+                </div>
+                <div class="small text-body-secondary">{{role}}</div>
+                {{^compact}}<div class="small">{{description}}</div>{{/compact}}
+                {{^isself}}{{#url}}<a class="small" href="{{url}}">{{#str}} suite_open, local_gradeflow, {{name}} {{/str}}</a>{{/url}}{{/isself}}
+            </li>
+            {{/members}}
+        </ol>
+        {{#hasmissing}}<p class="small mt-2 mb-0"><a href="{{projecturl}}">{{#str}} suite_getmissing, local_gradeflow {{/str}}</a></p>{{/hasmissing}}
+    </div>
+</section>
