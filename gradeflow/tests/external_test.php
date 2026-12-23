@@ -27,17 +27,23 @@ namespace local_gradeflow;
 
 use core_external\external_api;
 
-/**
- * Web services called the way the AJAX service calls them, with partial input.
- *
- * @package    local_gradeflow
- */
 #[\PHPUnit\Framework\Attributes\CoversClass(\local_gradeflow\external\get_manifest::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(\local_gradeflow\external\get_submission::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(\local_gradeflow\external\save_grade::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(\local_gradeflow\external\save_comment::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(\local_gradeflow\external\save_note::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(\local_gradeflow\external\save_prefs::class)]
+/**
+ * Web services called the way the AJAX service calls them, with partial input.
+ *
+ * @package    local_gradeflow
+ * @covers     \local_gradeflow\external\get_manifest
+ * @covers     \local_gradeflow\external\get_submission
+ * @covers     \local_gradeflow\external\save_grade
+ * @covers     \local_gradeflow\external\save_comment
+ * @covers     \local_gradeflow\external\save_note
+ * @covers     \local_gradeflow\external\save_prefs
+ */
 final class external_test extends \advanced_testcase {
     /**
      * Call a function and fail with its error.

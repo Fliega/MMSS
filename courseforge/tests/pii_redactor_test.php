@@ -25,12 +25,13 @@
 
 namespace local_courseforge;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\pii_redactor::class)]
 /**
  * Tests for pii_redactor.
  *
  * @package    local_courseforge
+ * @covers     \local_courseforge\pii_redactor
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\pii_redactor::class)]
 final class pii_redactor_test extends \advanced_testcase {
     /**
      * Patterns and participant names are removed.

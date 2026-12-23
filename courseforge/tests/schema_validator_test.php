@@ -25,12 +25,13 @@
 
 namespace local_courseforge;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\schema_validator::class)]
 /**
  * Tests for schema_validator.
  *
  * @package    local_courseforge
+ * @covers     \local_courseforge\schema_validator
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\schema_validator::class)]
 final class schema_validator_test extends \advanced_testcase {
     /**
      * A valid document is normalised and counted.

@@ -25,16 +25,21 @@
 
 namespace local_courseforge;
 
-/**
- * Tests for forge_service and the builders.
- *
- * @package    local_courseforge
- */
 #[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\forge_service::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\builders\activity_builder::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\builders\rubric_builder::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\builders\question_builder::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\builders\section_builder::class)]
+/**
+ * Tests for forge_service and the builders.
+ *
+ * @package    local_courseforge
+ * @covers     \local_courseforge\forge_service
+ * @covers     \local_courseforge\builders\activity_builder
+ * @covers     \local_courseforge\builders\rubric_builder
+ * @covers     \local_courseforge\builders\question_builder
+ * @covers     \local_courseforge\builders\section_builder
+ */
 final class forge_service_test extends \advanced_testcase {
     /**
      * Forging creates every item, fires the suite event and locks the blueprint.

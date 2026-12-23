@@ -25,13 +25,15 @@
 
 namespace local_pulseboard;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\backup_local_pulseboard_plugin::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\restore_local_pulseboard_plugin::class)]
 /**
  * Mastery and nudges in course backups with user data.
  *
  * @package    local_pulseboard
+ * @covers     \backup_local_pulseboard_plugin
+ * @covers     \restore_local_pulseboard_plugin
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\backup_local_pulseboard_plugin::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\restore_local_pulseboard_plugin::class)]
 final class backup_restore_test extends \advanced_testcase {
     /**
      * Mastery points at the restored activity.

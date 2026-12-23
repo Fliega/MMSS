@@ -25,12 +25,13 @@
 
 namespace local_courseforge;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\document_parser::class)]
 /**
  * Tests for document_parser.
  *
  * @package    local_courseforge
+ * @covers     \local_courseforge\document_parser
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\document_parser::class)]
 final class document_parser_test extends \advanced_testcase {
     /**
      * DOCX paragraphs are read.

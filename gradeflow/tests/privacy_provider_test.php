@@ -31,12 +31,13 @@ use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
 use local_gradeflow\privacy\provider;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(provider::class)]
 /**
  * Privacy provider tests.
  *
  * @package    local_gradeflow
+ * @covers     \local_gradeflow\privacy\provider
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(provider::class)]
 final class privacy_provider_test extends \core_privacy\tests\provider_testcase {
     /**
      * Data of a grader and a student.

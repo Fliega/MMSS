@@ -31,12 +31,13 @@ use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
 use local_courseforge\privacy\provider;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\privacy\provider::class)]
 /**
  * Privacy provider tests.
  *
  * @package    local_courseforge
+ * @covers     \local_courseforge\privacy\provider
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\privacy\provider::class)]
 final class privacy_provider_test extends \core_privacy\tests\provider_testcase {
     /**
      * Contexts, export and deletion.

@@ -25,13 +25,15 @@
 
 namespace local_gradeflow;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(comment_bank::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(observer::class)]
 /**
  * Seeding from rubrics, CourseForge integration and cleanup observers.
  *
  * @package    local_gradeflow
+ * @covers     \local_gradeflow\comment_bank
+ * @covers     \local_gradeflow\observer
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(comment_bank::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(observer::class)]
 final class comment_bank_test extends \advanced_testcase {
     /**
      * Rubric level descriptions become course snippets once.

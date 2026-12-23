@@ -32,12 +32,13 @@ use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
 use local_pulseboard\privacy\provider;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(provider::class)]
 /**
  * Privacy provider tests.
  *
  * @package    local_pulseboard
+ * @covers     \local_pulseboard\privacy\provider
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(provider::class)]
 final class privacy_provider_test extends \core_privacy\tests\provider_testcase {
     /**
      * Export and delete for a student; the nudge sender is anonymised.

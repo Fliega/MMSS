@@ -27,15 +27,19 @@ namespace local_pulseboard;
 
 use core_external\external_api;
 
-/**
- * Dashboards and actions.
- *
- * @package    local_pulseboard
- */
 #[\PHPUnit\Framework\Attributes\CoversClass(dashboard::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(nudge_service::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(digest_service::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(boardpack::class)]
+/**
+ * Dashboards and actions.
+ *
+ * @package    local_pulseboard
+ * @covers     \local_pulseboard\dashboard
+ * @covers     \local_pulseboard\nudge_service
+ * @covers     \local_pulseboard\digest_service
+ * @covers     \local_pulseboard\boardpack
+ */
 final class dashboard_test extends \advanced_testcase {
     /**
      * Watchlist with pseudonyms for teachers without the identities capability.
