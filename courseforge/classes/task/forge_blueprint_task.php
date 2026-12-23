@@ -49,12 +49,20 @@ class forge_blueprint_task extends \core\task\adhoc_task {
         $userid = (int)($this->get_userid() ?: $record->userid);
         $start = microtime(true);
         try {
-            $summary = forge_service::run($record, $userid);
+            $summary = forge_service::forge_queued((int)$record->id, $userid);
         } catch (\Throwable $e) {
+            if ($e instanceof \moodle_exception && $e->errorcode === 'error:busy') {
+                // Another forge of the same user is running, so the task is tried again later.
+                throw $e;
+            }
             // Back to draft so the author can fix the blueprint and try again.
             $DB->set_field('local_courseforge_blueprints', 'status', 'draft', ['id' => $record->id]);
             self::notify($record, false, $e->getMessage());
             mtrace('CourseForge: forging blueprint ' . $record->id . ' failed: ' . $e->getMessage());
+            return;
+        }
+        if ($summary === null) {
+            mtrace('CourseForge: blueprint ' . $record->id . ' is no longer queued, skipped.');
             return;
         }
         self::notify($record, true, '');

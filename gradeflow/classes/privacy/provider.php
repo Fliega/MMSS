@@ -31,6 +31,7 @@ use core_privacy\local\request\approved_userlist;
 use core_privacy\local\request\contextlist;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
+use local_gradeflow\local\legacy_data;
 
 /**
  * Comment bank snippets, notes on submissions and grader preferences.
@@ -70,6 +71,7 @@ class provider implements
             'prefetchcount' => 'privacy:metadata:prefs:prefetchcount',
         ], 'privacy:metadata:prefs');
         $collection->add_subsystem_link('core_ai', [], 'privacy:metadata:core_ai');
+        legacy_data::add_metadata($collection);
         return $collection;
     }
 
@@ -99,6 +101,7 @@ class provider implements
                                                      WHERE c.userid = :userid3 AND c.scope <> 'course'))",
             ['userid' => $userid, 'userid2' => $userid, 'userid3' => $userid, 'usercontext' => CONTEXT_USER]
         );
+        legacy_data::add_contexts($list, $userid);
         return $list;
     }
 
@@ -109,6 +112,7 @@ class provider implements
      */
     public static function get_users_in_context(userlist $userlist) {
         $context = $userlist->get_context();
+        legacy_data::add_users($userlist);
         if ($context->contextlevel == CONTEXT_MODULE) {
             $userlist->add_from_sql(
                 'userid',
@@ -144,6 +148,7 @@ class provider implements
         $userid = (int)$contextlist->get_user()->id;
         $sub = [get_string('pluginname', 'local_gradeflow')];
         foreach ($contextlist->get_contexts() as $context) {
+            legacy_data::export($context, $userid);
             if ($context->contextlevel == CONTEXT_MODULE) {
                 $rows = $DB->get_records_select(
                     'local_gradeflow_annotations',
@@ -203,6 +208,7 @@ class provider implements
      */
     public static function delete_data_for_all_users_in_context(\context $context) {
         global $DB;
+        legacy_data::delete($context);
         if ($context->contextlevel == CONTEXT_MODULE) {
             $DB->delete_records('local_gradeflow_annotations', ['cmid' => $context->instanceid]);
         } else if ($context->contextlevel == CONTEXT_COURSE) {
@@ -245,6 +251,7 @@ class provider implements
         if (!$userids) {
             return;
         }
+        legacy_data::delete($context, $userids);
         [$insql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
         if ($context->contextlevel == CONTEXT_MODULE) {
             $params['cmid'] = $context->instanceid;

@@ -51,7 +51,7 @@
         <div class="d-flex flex-wrap gap-2">
             <a class="btn btn-sm btn-secondary" href="{{courseurl}}">{{#str}} gotocourse, local_courseforge {{/str}}</a>
             {{#bankurl}}<a class="btn btn-sm btn-outline-secondary" href="{{bankurl}}">{{#str}} questionbank, question {{/str}}</a>{{/bankurl}}
-            {{#pulseboardavailable}}<a class="btn btn-sm btn-outline-primary" href="{{pulseboardurl}}">{{#str}} viewinpulseboard, local_courseforge {{/str}}</a>{{/pulseboardavailable}}
+            {{#pulseboardurl}}<a class="btn btn-sm btn-outline-primary" href="{{pulseboardurl}}">{{#str}} viewinpulseboard, local_courseforge {{/str}}</a>{{/pulseboardurl}}
         </div>
         {{^gradeflowavailable}}<p class="small text-body-secondary mt-2 mb-0">{{#str}} tipgradeflow, local_courseforge {{/str}}</p>{{/gradeflowavailable}}
         {{^pulseboardavailable}}<p class="small text-body-secondary mb-0">{{#str}} tippulseboard, local_courseforge {{/str}}</p>{{/pulseboardavailable}}

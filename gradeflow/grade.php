@@ -90,6 +90,7 @@ echo $OUTPUT->render_from_template('local_gradeflow/workspace', [
     'calibrationurl' => has_capability('local/gradeflow:calibrate', $context)
         ? (new moodle_url('/local/gradeflow/calibration.php', ['cmid' => $cm->id]))->out(false) : null,
     'pulseboardurl' => suite::is_available('pulseboard')
+        && suite::can_open('pulseboard', context_course::instance($course->id))
         ? suite::entry_url('pulseboard', context_course::instance($course->id))->out(false) : null,
 ]);
 echo $OUTPUT->footer();

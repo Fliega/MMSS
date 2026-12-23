@@ -50,32 +50,79 @@ final class dashboard {
     }
 
     /**
+     * Number the page and the nudge service use for a student. Users who only see pseudonyms get a
+     * number that does not lead back to the account.
+     *
+     * @param int $courseid
+     * @param int $userid
+     * @param bool $identities Whether the current user may see names.
+     * @return int
+     */
+    public static function student_ref(int $courseid, int $userid, bool $identities): int {
+        global $CFG;
+        if ($identities) {
+            return $userid;
+        }
+        // 48 bits, so the number is exact in JavaScript as well.
+        return (int)hexdec(substr(hash_hmac('sha256', $courseid . '/' . $userid, $CFG->siteidentifier), 0, 12));
+    }
+
+    /**
      * Course figures shared by the dashboard, the digest and the board pack. Cached.
      *
      * @param int $courseid
      * @return array
      */
     public static function course_figures(int $courseid): array {
-        global $DB;
         $cache = \cache::make('local_pulseboard', 'course_heatmaps');
         $cached = $cache->get($courseid);
         if ($cached !== false) {
             return $cached;
         }
+        $figures = self::build_figures($courseid, risk_scorer::students(\context_course::instance($courseid)));
+        $cache->set($courseid, $figures);
+        return $figures;
+    }
+
+    /**
+     * Course figures for one viewer. The cached figures cover the whole course, so a user limited to
+     * some groups gets figures of those only.
+     *
+     * @param int $courseid
+     * @param int|null $userid Viewer, the current user by default.
+     * @return array
+     */
+    public static function visible_figures(int $courseid, ?int $userid = null): array {
         $context = \context_course::instance($courseid);
-        $userids = risk_scorer::students($context);
+        $userids = risk_scorer::visible_students($context, $userid);
+        return count($userids) === count(risk_scorer::students($context))
+            ? self::course_figures($courseid) : self::build_figures($courseid, $userids);
+    }
+
+    /**
+     * Figures of a set of students of a course.
+     *
+     * @param int $courseid
+     * @param int[] $userids
+     * @return array
+     */
+    private static function build_figures(int $courseid, array $userids): array {
+        global $DB;
         $active = 0;
+        $bands = [];
         if ($userids) {
             [$insql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
             $params += ['courseid' => $courseid, 'since' => time() - 7 * DAYSECS];
             $active = (int)$DB->count_records_sql("SELECT COUNT(DISTINCT userid) FROM {local_pulseboard_daily}
                                                     WHERE courseid = :courseid AND daystart >= :since AND userid $insql", $params);
+            unset($params['since']);
+            $bands = $DB->get_records_sql_menu("SELECT band, COUNT(1) FROM {local_pulseboard_risk}
+                                                 WHERE courseid = :courseid AND userid $insql
+                                              GROUP BY band", $params);
         }
-        $bands = $DB->get_records_sql_menu("SELECT band, COUNT(1) FROM {local_pulseboard_risk}
-                                             WHERE courseid = ? GROUP BY band", [$courseid]);
         $mastery = mastery_service::summary($courseid, $userids);
         $known = array_filter($mastery['levels'], fn($v) => $v !== null);
-        $figures = [
+        return [
             'students' => count($userids),
             'active7' => $active,
             'high' => (int)($bands['high'] ?? 0),
@@ -84,8 +131,39 @@ final class dashboard {
             'levels' => $mastery['levels'],
             'perstudent' => $mastery['students'],
         ];
-        $cache->set($courseid, $figures);
-        return $figures;
+    }
+
+    /**
+     * Students in the medium and high band, highest score first. Without the right to see grades,
+     * the grades factor is left out of the score, the band and the explanation.
+     *
+     * @param int $courseid
+     * @param int[] $userids Students to include.
+     * @param bool $withgrades
+     * @return \stdClass[] Risk rows with a decoded factors property.
+     */
+    private static function risk_rows(int $courseid, array $userids, bool $withgrades): array {
+        global $DB;
+        $allowed = array_flip($userids);
+        $rows = [];
+        $records = $DB->get_records_select('local_pulseboard_risk', "courseid = ? AND band <> 'low'", [$courseid]);
+        foreach ($records as $r) {
+            if (!isset($allowed[(int)$r->userid])) {
+                continue;
+            }
+            $r->factors = json_decode($r->factorsjson, true) ?: [];
+            if (!$withgrades) {
+                unset($r->factors['grades']);
+                $r->score = max(0, min(100, (int)round(array_sum(array_column($r->factors, 'points')))));
+                $r->band = risk_scorer::band($r->score);
+                if ($r->band === 'low') {
+                    continue;
+                }
+            }
+            $rows[] = $r;
+        }
+        usort($rows, fn($a, $b) => [(int)$b->score, (int)$a->userid] <=> [(int)$a->score, (int)$b->userid]);
+        return $rows;
     }
 
     /**
@@ -137,7 +215,13 @@ final class dashboard {
     public static function course(\stdClass $course): array {
         global $DB, $OUTPUT;
         $context = \context_course::instance($course->id);
-        $figures = self::course_figures((int)$course->id);
+        $userids = risk_scorer::visible_students($context);
+        $withgrades = has_capability('moodle/grade:viewall', $context);
+        $figures = self::visible_figures((int)$course->id);
+        $risks = self::risk_rows((int)$course->id, $userids, $withgrades);
+        if (!$withgrades) {
+            $figures['high'] = count(array_filter($risks, fn($r) => $r->band === 'high'));
+        }
         $levels = [];
         $weakest = null;
         foreach (bloom::LEVELS as $level) {
@@ -185,7 +269,9 @@ final class dashboard {
         }
 
         if ($data['canwatch']) {
-            $data += self::watchlist($course, $context, $figures);
+            // Mastery of a single student is built from marks, so it needs the right to see grades.
+            $mastery = $withgrades ? array_intersect_key($figures['perstudent'], array_flip($userids)) : [];
+            $data += self::watchlist($course, $context, $risks, $mastery);
         }
         return $data;
     }
@@ -195,23 +281,16 @@ final class dashboard {
      *
      * @param \stdClass $course
      * @param \context_course $context
-     * @param array $figures
+     * @param \stdClass[] $risks Rows of risk_rows().
+     * @param array $mastery userid => level => score
      * @return array
      */
-    private static function watchlist(\stdClass $course, \context_course $context, array $figures): array {
+    private static function watchlist(\stdClass $course, \context_course $context, array $risks, array $mastery): array {
         global $DB;
         $limit = (int)(get_config('local_pulseboard', 'watchlistsize') ?: 25);
         $identities = has_capability('local/pulseboard:viewidentities', $context);
-        $rows = $DB->get_records_select(
-            'local_pulseboard_risk',
-            "courseid = ? AND band <> 'low'",
-            [$course->id],
-            'score DESC, userid',
-            '*',
-            0,
-            $limit
-        );
-        $total = $DB->count_records_select('local_pulseboard_risk', "courseid = ? AND band <> 'low'", [$course->id]);
+        $rows = array_slice($risks, 0, $limit);
+        $total = count($risks);
         $names = [];
         if ($identities && $rows) {
             $names = $DB->get_records_list(
@@ -224,10 +303,9 @@ final class dashboard {
         }
         $watch = [];
         foreach ($rows as $r) {
-            $factors = json_decode($r->factorsjson, true) ?: [];
             $explain = [];
             foreach (risk_scorer::FACTORS as $key) {
-                $f = $factors[$key] ?? null;
+                $f = $r->factors[$key] ?? null;
                 if (!$f) {
                     continue;
                 }
@@ -237,6 +315,7 @@ final class dashboard {
             }
             $watch[] = [
                 'userid' => (int)$r->userid,
+                'ref' => self::student_ref((int)$course->id, (int)$r->userid, $identities),
                 'name' => $identities && isset($names[$r->userid]) ? fullname($names[$r->userid])
                     : self::pseudonym((int)$course->id, (int)$r->userid),
                 'score' => (int)$r->score,
@@ -248,7 +327,7 @@ final class dashboard {
         }
 
         $heatmap = [];
-        foreach (array_slice($figures['perstudent'], 0, $limit, true) as $userid => $bylevel) {
+        foreach (array_slice($mastery, 0, $limit, true) as $userid => $bylevel) {
             $cells = [];
             foreach (bloom::LEVELS as $level) {
                 $v = $bylevel[$level] ?? null;

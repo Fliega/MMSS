@@ -32,6 +32,7 @@ use core_privacy\local\request\contextlist;
 use core_privacy\local\request\transform;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
+use local_pulseboard\local\legacy_data;
 
 /**
  * Activity aggregates, mastery, risk scores and nudges belong to a student in a course context;
@@ -59,27 +60,44 @@ class provider implements
             'courseid' => 'privacy:metadata:courseid',
             'daystart' => 'privacy:metadata:daily:daystart',
             'events' => 'privacy:metadata:daily:events',
+            'views' => 'privacy:metadata:daily:views',
+            'contributions' => 'privacy:metadata:daily:contributions',
+            'timemodified' => 'privacy:metadata:timemodified',
         ], 'privacy:metadata:daily');
         $collection->add_database_table('local_pulseboard_mastery', [
             'userid' => 'privacy:metadata:userid',
+            'courseid' => 'privacy:metadata:courseid',
+            'cmid' => 'privacy:metadata:mastery:cmid',
             'bloomlevel' => 'privacy:metadata:mastery:bloomlevel',
+            'source' => 'privacy:metadata:mastery:source',
             'score' => 'privacy:metadata:mastery:score',
+            'weight' => 'privacy:metadata:mastery:weight',
+            'timemodified' => 'privacy:metadata:timemodified',
         ], 'privacy:metadata:mastery');
         $collection->add_database_table('local_pulseboard_risk', [
             'userid' => 'privacy:metadata:userid',
+            'courseid' => 'privacy:metadata:courseid',
             'score' => 'privacy:metadata:risk:score',
+            'band' => 'privacy:metadata:risk:band',
             'factorsjson' => 'privacy:metadata:risk:factorsjson',
+            'timecomputed' => 'privacy:metadata:risk:timecomputed',
         ], 'privacy:metadata:risk');
         $collection->add_database_table('local_pulseboard_nudges', [
             'userid' => 'privacy:metadata:userid',
+            'courseid' => 'privacy:metadata:courseid',
             'senderid' => 'privacy:metadata:nudges:senderid',
+            'riskscore' => 'privacy:metadata:nudges:riskscore',
             'timecreated' => 'privacy:metadata:timecreated',
         ], 'privacy:metadata:nudges');
         $collection->add_database_table('local_pulseboard_digests', [
             'userid' => 'privacy:metadata:userid',
             'contextid' => 'privacy:metadata:digests:contextid',
+            'frequency' => 'privacy:metadata:digests:frequency',
+            'lastsent' => 'privacy:metadata:digests:lastsent',
+            'timecreated' => 'privacy:metadata:timecreated',
         ], 'privacy:metadata:digests');
         $collection->add_subsystem_link('core_message', [], 'privacy:metadata:core_message');
+        legacy_data::add_metadata($collection);
         return $collection;
     }
 
@@ -100,6 +118,7 @@ class provider implements
                                JOIN {context} ctx ON ctx.instanceid = t.courseid AND ctx.contextlevel = :level
                               WHERE t.senderid = :userid", ['level' => CONTEXT_COURSE, 'userid' => $userid]);
         $list->add_from_sql('SELECT contextid FROM {local_pulseboard_digests} WHERE userid = :userid', ['userid' => $userid]);
+        legacy_data::add_contexts($list, $userid);
         return $list;
     }
 
@@ -110,6 +129,7 @@ class provider implements
      */
     public static function get_users_in_context(userlist $userlist) {
         $context = $userlist->get_context();
+        legacy_data::add_users($userlist);
         if ($context->contextlevel == CONTEXT_COURSE) {
             foreach (self::COURSETABLES as $table) {
                 $userlist->add_from_sql(
@@ -137,6 +157,7 @@ class provider implements
         $userid = (int)$contextlist->get_user()->id;
         $sub = [get_string('pluginname', 'local_pulseboard')];
         foreach ($contextlist->get_contexts() as $context) {
+            legacy_data::export($context, $userid);
             $data = [];
             if ($context->contextlevel == CONTEXT_COURSE) {
                 $courseid = (int)$context->instanceid;
@@ -147,7 +168,7 @@ class provider implements
                 ));
                 $data['mastery'] = array_values(array_map(
                     fn($r) => ['cmid' => (int)$r->cmid, 'bloomlevel' => $r->bloomlevel,
-                    'source' => $r->source, 'score' => (float)$r->score],
+                    'source' => $r->source, 'score' => (float)$r->score, 'weight' => (float)$r->weight],
                     $DB->get_records('local_pulseboard_mastery', ['courseid' => $courseid, 'userid' => $userid])
                 ));
                 $risk = $DB->get_record('local_pulseboard_risk', ['courseid' => $courseid, 'userid' => $userid]);
@@ -158,6 +179,8 @@ class provider implements
                     fn($r) => [
                     'received' => transform::yesno((int)$r->userid === $userid),
                     'sent' => transform::yesno((int)$r->senderid === $userid),
+                    // The score is about the student, so a teacher who sent the nudge does not get it.
+                    'riskscore' => (int)$r->userid === $userid ? (int)$r->riskscore : null,
                     'time' => transform::datetime($r->timecreated)],
                     $DB->get_records_select(
                         'local_pulseboard_nudges',
@@ -166,10 +189,12 @@ class provider implements
                     )
                 ));
             }
-            $data['digest'] = transform::yesno($DB->record_exists(
-                'local_pulseboard_digests',
-                ['userid' => $userid, 'contextid' => $context->id]
-            ));
+            $digest = $DB->get_record('local_pulseboard_digests', ['userid' => $userid, 'contextid' => $context->id]);
+            $data['digest'] = transform::yesno((bool)$digest);
+            if ($digest) {
+                $data['digestfrequency'] = $digest->frequency;
+                $data['digestlastsent'] = $digest->lastsent ? transform::datetime($digest->lastsent) : null;
+            }
             writer::with_context($context)->export_data($sub, (object)$data);
         }
     }
@@ -181,6 +206,7 @@ class provider implements
      */
     public static function delete_data_for_all_users_in_context(\context $context) {
         global $DB;
+        legacy_data::delete($context);
         if ($context->contextlevel == CONTEXT_COURSE) {
             foreach (self::COURSETABLES as $table) {
                 $DB->delete_records('local_pulseboard_' . $table, ['courseid' => $context->instanceid]);
@@ -221,6 +247,7 @@ class provider implements
         if (!$userids) {
             return;
         }
+        legacy_data::delete($context, $userids);
         [$insql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
         if ($context->contextlevel == CONTEXT_COURSE) {
             $params['courseid'] = $context->instanceid;

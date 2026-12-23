@@ -132,12 +132,13 @@ final class digest_service {
      * Plain text body of a digest.
      *
      * @param \context $context
+     * @param int|null $userid Recipient, the current user by default.
      * @return array{subject: string, text: string, url: \moodle_url}
      */
-    public static function compose(\context $context): array {
+    public static function compose(\context $context, ?int $userid = null): array {
         if ($context->contextlevel == CONTEXT_COURSE) {
             $course = get_course($context->instanceid);
-            $f = dashboard::course_figures((int)$course->id);
+            $f = dashboard::visible_figures((int)$course->id, $userid);
             $name = format_string($course->fullname, true, ['context' => $context]);
             $text = get_string('digest_course', 'local_pulseboard', [
                 'name' => $name, 'students' => $f['students'], 'active' => $f['active7'], 'high' => $f['high'],
@@ -182,7 +183,14 @@ final class digest_service {
             if (!has_capability(self::capability($context), $context, $user)) {
                 continue;
             }
-            $body = self::compose($context);
+            // A role assignment can outlive the enrolment, so the user must still be able to open the course.
+            if (
+                $context->contextlevel == CONTEXT_COURSE
+                    && !can_access_course(get_course($context->instanceid), $user, '', true)
+            ) {
+                continue;
+            }
+            $body = self::compose($context, (int)$user->id);
             $message = new \core\message\message();
             $message->component = 'local_pulseboard';
             $message->name = 'digest';

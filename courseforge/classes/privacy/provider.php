@@ -33,6 +33,7 @@ use core_privacy\local\request\transform;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
 use local_courseforge\audit_ledger;
+use local_courseforge\local\legacy_data;
 
 /**
  * Privacy provider.
@@ -75,6 +76,7 @@ class provider implements
         ], 'privacy:metadata:audit');
         $collection->add_subsystem_link('core_files', [], 'privacy:metadata:files');
         $collection->add_subsystem_link('core_ai', [], 'privacy:metadata:ai');
+        legacy_data::add_metadata($collection);
         return $collection;
     }
 
@@ -97,6 +99,7 @@ class provider implements
                                      OR EXISTS (SELECT 1 FROM {local_courseforge_audit} a WHERE a.userid = :u2))",
             ['level' => CONTEXT_SYSTEM, 'u1' => $userid, 'u2' => $userid]
         );
+        legacy_data::add_contexts($list, $userid);
         return $list;
     }
 
@@ -107,6 +110,7 @@ class provider implements
      */
     public static function get_users_in_context(userlist $userlist) {
         $context = $userlist->get_context();
+        legacy_data::add_users($userlist);
         if ($context->contextlevel == CONTEXT_COURSE) {
             $userlist->add_from_sql(
                 'userid',
@@ -128,6 +132,7 @@ class provider implements
         global $DB;
         $userid = (int)$contextlist->get_user()->id;
         foreach ($contextlist->get_contexts() as $context) {
+            legacy_data::export($context, $userid);
             if ($context->contextlevel == CONTEXT_COURSE) {
                 $records = $DB->get_records('local_courseforge_blueprints', ['courseid' => $context->instanceid,
                     'userid' => $userid]);
@@ -173,6 +178,7 @@ class provider implements
      */
     public static function delete_data_for_all_users_in_context(\context $context) {
         global $DB;
+        legacy_data::delete($context);
         if ($context->contextlevel == CONTEXT_COURSE) {
             $DB->delete_records('local_courseforge_blueprints', ['courseid' => $context->instanceid]);
             get_file_storage()->delete_area_files($context->id, 'local_courseforge', 'source');
@@ -215,6 +221,7 @@ class provider implements
         if (!$userids) {
             return;
         }
+        legacy_data::delete($context, $userids);
         [$insql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
         if ($context->contextlevel == CONTEXT_COURSE) {
             $params['courseid'] = $context->instanceid;

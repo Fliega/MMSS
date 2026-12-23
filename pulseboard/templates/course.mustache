@@ -31,7 +31,7 @@
         "hasmastery": true, "canwatch": true, "cannudge": true, "candigest": true, "digestoptions": [{"value": "off", "label": "Off", "selected": true}],
         "courseforge": {"url": "#", "level": "Evaluate"}, "gradeflow": {"url": "#"},
         "haswatchlist": true, "watchmore": 0, "pseudonymised": false,
-        "watchlist": [{"userid": 5, "name": "Jonas Weber", "score": 72, "band": "high", "bandlabel": "High", "high": true,
+        "watchlist": [{"ref": 5, "name": "Jonas Weber", "score": 72, "band": "high", "bandlabel": "High", "high": true,
                        "factors": [{"label": "Engagement", "points": "28.0", "detail": "3 actions in 14 days, median 41", "major": true}]}],
         "hasheatmap": true, "bloomheaders": [{"label": "Apply"}],
         "heatmap": [{"name": "Jonas Weber", "userid": 5, "cells": [{"value": "40 %", "heat": "2"}]}]
@@ -92,7 +92,7 @@
                     <tbody>
                     {{#watchlist}}
                     <tr>
-                        {{#cannudge}}<td><input type="checkbox" class="form-check-input" name="lpb-student" value="{{userid}}" aria-label="{{#str}} selectstudent, local_pulseboard, {{name}} {{/str}}"></td>{{/cannudge}}
+                        {{#cannudge}}<td><input type="checkbox" class="form-check-input" name="lpb-student" value="{{ref}}" aria-label="{{#str}} selectstudent, local_pulseboard, {{name}} {{/str}}"></td>{{/cannudge}}
                         <th scope="row">{{name}}</th>
                         <td class="text-end text-nowrap"><span class="badge {{#high}}text-bg-danger{{/high}}{{^high}}text-bg-warning{{/high}}">{{bandlabel}}</span> {{score}}</td>
                         <td>

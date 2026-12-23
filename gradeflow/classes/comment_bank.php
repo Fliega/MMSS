@@ -109,6 +109,8 @@ final class comment_bank {
             if (!get_config('local_gradeflow', 'allowsitecomments')) {
                 throw new \moodle_exception('error:sitecommentsoff', 'local_gradeflow');
             }
+            // Every grader of the site sees these, so publishing them is up to administrators.
+            require_capability('moodle/site:config', \context_system::instance());
         }
         $now = time();
         $id = $DB->insert_record('local_gradeflow_comments', (object)[

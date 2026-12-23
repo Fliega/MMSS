@@ -35,12 +35,16 @@ use local_pulseboard\event\mastery_updated;
  */
 final class observer {
     /**
-     * GradeFlow suite contract: per-criterion scores with Bloom levels.
+     * GradeFlow suite contract: per-criterion scores with Bloom levels. Scores of an assignment with blind
+     * marking are ignored; the rebuild of the course picks them up once the identities are revealed.
      *
      * @param \core\event\base $event \local_gradeflow\event\rubric_graded
      */
     public static function rubric_graded(\core\event\base $event): void {
         if (!get_config('local_pulseboard', 'enabled') || empty($event->relateduserid)) {
+            return;
+        }
+        if ($event->anonymous || mastery_service::is_blind_assignment((int)$event->contextinstanceid)) {
             return;
         }
         $rows = mastery_service::from_criterion_scores(

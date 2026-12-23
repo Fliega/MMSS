@@ -45,7 +45,9 @@ class send_nudge extends external_api {
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
             'courseid' => new external_value(PARAM_INT, 'Course id'),
-            'userids' => new external_multiple_structure(new external_value(PARAM_INT, 'Student id')),
+            'userids' => new external_multiple_structure(
+                new external_value(PARAM_INT, 'Student id, or the dashboard number for users who only see pseudonyms')
+            ),
             'message' => new external_value(PARAM_TEXT, 'Message as plain text'),
         ]);
     }
@@ -80,8 +82,8 @@ class send_nudge extends external_api {
      */
     public static function execute_returns(): external_single_structure {
         return new external_single_structure([
-            'sent' => new external_multiple_structure(new external_value(PARAM_INT, 'Student id')),
-            'skipped' => new external_multiple_structure(new external_value(PARAM_INT, 'Student id')),
+            'sent' => new external_multiple_structure(new external_value(PARAM_INT, 'Student as passed in')),
+            'skipped' => new external_multiple_structure(new external_value(PARAM_INT, 'Student as passed in')),
         ]);
     }
 }

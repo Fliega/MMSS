@@ -25,6 +25,7 @@
 
 namespace local_pulseboard;
 
+use core_privacy\local\metadata\collection;
 use core_privacy\local\request\approved_contextlist;
 use core_privacy\local\request\approved_userlist;
 use core_privacy\local\request\userlist;
@@ -86,5 +87,22 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         }
         provider::delete_data_for_all_users_in_context($context);
         $this->assertSame(0, $DB->count_records('local_pulseboard_risk'));
+    }
+
+    /**
+     * Every stored column is described.
+     */
+    public function test_metadata_is_complete(): void {
+        global $DB;
+        $items = provider::get_metadata(new collection('local_pulseboard'))->get_collection();
+        $tables = array_filter($items, fn($item) => $item instanceof \core_privacy\local\metadata\types\database_table);
+        $this->assertCount(5, $tables);
+        foreach ($tables as $table) {
+            $this->assertEqualsCanonicalizing(
+                array_values(array_diff(array_keys($DB->get_columns($table->get_name())), ['id'])),
+                array_keys($table->get_privacy_fields()),
+                $table->get_name()
+            );
+        }
     }
 }

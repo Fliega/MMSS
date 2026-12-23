@@ -38,7 +38,8 @@ final class nudge_service {
      * Send a nudge to students of a course.
      *
      * @param int $courseid
-     * @param int[] $userids
+     * @param int[] $userids Student ids. A sender who only sees pseudonyms passes the numbers of the dashboard,
+     *     see dashboard::student_ref(), and gets the same numbers back.
      * @param string $text Plain text written by the teacher.
      * @return array{sent: int[], skipped: int[]}
      */
@@ -50,22 +51,27 @@ final class nudge_service {
         if ($text === '' || \core_text::strlen($text) > 2000) {
             throw new \moodle_exception('error:nudgelength', 'local_pulseboard');
         }
-        $students = array_flip(risk_scorer::students($context));
+        $identities = has_capability('local/pulseboard:viewidentities', $context);
+        $students = [];
+        foreach (risk_scorer::visible_students($context) as $id) {
+            $students[dashboard::student_ref($courseid, $id, $identities)] = $id;
+        }
         $configured = get_config('local_pulseboard', 'nudgecooldown');
         $cooldown = $configured === false ? 7 : (int)$configured;
         $since = time() - $cooldown * DAYSECS;
         $course = get_course($courseid);
         $coursename = format_string($course->fullname, true, ['context' => $context]);
         $result = ['sent' => [], 'skipped' => []];
-        foreach (array_unique(array_map('intval', $userids)) as $userid) {
+        foreach (array_unique(array_map('intval', $userids)) as $ref) {
+            $userid = $students[$ref] ?? 0;
             if (
-                !isset($students[$userid]) || ($cooldown > 0 && $DB->record_exists_select(
+                !$userid || ($cooldown > 0 && $DB->record_exists_select(
                     'local_pulseboard_nudges',
                     'courseid = ? AND userid = ? AND timecreated > ?',
                     [$courseid, $userid, $since]
                 ))
             ) {
-                $result['skipped'][] = $userid;
+                $result['skipped'][] = $ref;
                 continue;
             }
             $message = new \core\message\message();
@@ -84,14 +90,14 @@ final class nudge_service {
             $message->contexturl = (new \moodle_url('/course/view.php', ['id' => $courseid]))->out(false);
             $message->contexturlname = $coursename;
             if (!message_send($message)) {
-                $result['skipped'][] = $userid;
+                $result['skipped'][] = $ref;
                 continue;
             }
             $score = (int)$DB->get_field('local_pulseboard_risk', 'score', ['courseid' => $courseid, 'userid' => $userid]);
             $id = $DB->insert_record('local_pulseboard_nudges', (object)['courseid' => $courseid, 'userid' => $userid,
                 'senderid' => (int)$USER->id, 'riskscore' => $score, 'timecreated' => time()]);
             nudge_sent::fire($context, $id, [], $userid);
-            $result['sent'][] = $userid;
+            $result['sent'][] = $ref;
         }
         return $result;
     }

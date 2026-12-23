@@ -104,9 +104,11 @@ if (!$record) {
 
     $rows = [];
     $records = $DB->get_records('local_courseforge_blueprints', ['courseid' => $course->id], 'timemodified DESC');
+    $canmanage = has_capability('local/courseforge:forge', $context);
     foreach ($records as $r) {
         $r = blueprint_manager::cast($r);
         $doc = blueprint_manager::document($r);
+        $own = (int)$r->userid === (int)$USER->id;
         $counts = $doc ? schema_validator::count_items($doc) : ['total' => 0];
         $rows[] = [
             'title' => format_string($r->title),
@@ -115,8 +117,9 @@ if (!$record) {
             'statuscode' => $r->status,
             'items' => $counts['total'],
             'modified' => userdate($r->timemodified, get_string('strftimedatetimeshort', 'core_langconfig')),
-            'deleteurl' => (new moodle_url('/local/courseforge/studio.php', ['id' => $r->id, 'action' => 'delete']))->out(false),
-            'archiveurl' => $r->status === 'archived' ? null
+            'deleteurl' => !$own && !$canmanage ? null
+                : (new moodle_url('/local/courseforge/studio.php', ['id' => $r->id, 'action' => 'delete']))->out(false),
+            'archiveurl' => $r->status === 'archived' || (!$own && !$canmanage) ? null
                 : (new moodle_url('/local/courseforge/studio.php', ['id' => $r->id, 'action' => 'archive']))->out(false),
         ];
     }
@@ -183,7 +186,10 @@ $templatecontext = [
     'cap' => format_float($allowance['cap'], 2),
     'aiavailable' => ai_orchestrator::is_available(),
     'policyaccepted' => $policyaccepted,
-    'canforge' => has_capability('local/courseforge:forge', $context),
+    'canforge' => has_all_capabilities(
+        \local_courseforge\forge_service::required_capabilities(blueprint_manager::document($record) ?? []),
+        $context
+    ),
     'exporturl' => (new moodle_url('/local/courseforge/export.php', ['id' => $record->id]))->out(false),
     'listurl' => $listurl->out(false),
     'canvas' => $canvas->export_for_template($OUTPUT),

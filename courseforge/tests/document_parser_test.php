@@ -83,4 +83,37 @@ final class document_parser_test extends \advanced_testcase {
         $text = document_parser::to_prompt_text($pages, 1000);
         $this->assertStringContainsString('[p.2]', $text);
     }
+
+    /**
+     * Parts of a zip that unpack to more than the limit, alone or together, are left out.
+     */
+    public function test_zip_size_limit(): void {
+        $this->resetAfterTest();
+        $slide = fn(string $text, int $size) => '<p:sld><a:p><a:t>' . $text . '</a:t></a:p></p:sld>' . str_repeat(' ', $size);
+        $zipfile = make_request_directory() . '/t.pptx';
+        $zip = new \ZipArchive();
+        $zip->open($zipfile, \ZipArchive::CREATE);
+        $zip->addFromString('ppt/slides/slide1.xml', $slide('Too large', document_parser::MAXUNPACKED));
+        $zip->addFromString('ppt/slides/slide2.xml', $slide('Fits', intdiv(document_parser::MAXUNPACKED, 2)));
+        $zip->addFromString('ppt/slides/slide3.xml', $slide('No room left', intdiv(document_parser::MAXUNPACKED, 2)));
+        $zip->addFromString('ppt/slides/slide4.xml', $slide('Small', 0));
+        $zip->close();
+        $pages = document_parser::parse_content(file_get_contents($zipfile), '.pptx');
+        $this->assertSame([2 => 'Fits', 4 => 'Small'], $pages);
+    }
+
+    /**
+     * A compressed PDF stream above the limit is left out, the other pages are read.
+     */
+    public function test_pdf_size_limit(): void {
+        $large = gzcompress('BT (Too large) Tj ET' . str_repeat(' ', document_parser::MAXUNPACKED));
+        $small = gzcompress('BT (Small) Tj ET');
+        $pdf = "%PDF-1.4\n"
+            . "3 0 obj << /Type /Page /Parent 2 0 R /Contents 4 0 R >> endobj\n"
+            . "4 0 obj << /Filter /FlateDecode >> stream\n" . $large . "\nendstream endobj\n"
+            . "5 0 obj << /Type /Page /Parent 2 0 R /Contents 6 0 R >> endobj\n"
+            . "6 0 obj << /Filter /FlateDecode >> stream\n" . $small . "\nendstream endobj\n"
+            . "%%EOF";
+        $this->assertSame([2 => 'Small'], document_parser::parse_content($pdf, '.pdf'));
+    }
 }
