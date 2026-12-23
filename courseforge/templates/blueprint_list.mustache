@@ -61,7 +61,7 @@
                     <td>{{modified}}</td>
                     <td class="text-end text-nowrap">
                         {{#archiveurl}}<a class="btn btn-sm btn-outline-secondary" href="{{archiveurl}}">{{#str}} archive, local_courseforge {{/str}}</a>{{/archiveurl}}
-                        <a class="btn btn-sm btn-outline-danger" href="{{deleteurl}}">{{#str}} delete {{/str}}</a>
+                        {{#deleteurl}}<a class="btn btn-sm btn-outline-danger" href="{{deleteurl}}">{{#str}} delete {{/str}}</a>{{/deleteurl}}
                     </td>
                 </tr>
                 {{/rows}}

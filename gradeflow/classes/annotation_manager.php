@@ -102,6 +102,7 @@ final class annotation_manager {
         global $DB;
         $assignment->require_grader();
         $record = $DB->get_record('local_gradeflow_annotations', ['id' => $id, 'cmid' => $assignment->cm->id], '*', MUST_EXIST);
+        $assignment->require_participant((int)$record->userid);
         $DB->delete_records('local_gradeflow_annotations', ['id' => $id]);
         annotation_deleted::fire($assignment->context, $id, [], (int)$record->userid, $record);
     }

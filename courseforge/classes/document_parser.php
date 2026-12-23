@@ -42,6 +42,9 @@ final class document_parser {
     /** @var int Maximum characters kept from one document. */
     public const MAXCHARS = 400000;
 
+    /** @var int Maximum bytes unpacked from the compressed parts of one document. */
+    public const MAXUNPACKED = 20 * 1024 * 1024;
+
     /**
      * Parse a stored file, using the cache.
      *
@@ -127,13 +130,20 @@ final class document_parser {
             return [];
         }
         $pages = [];
+        $budget = self::MAXUNPACKED;
         for ($i = 0; $i < $zip->numFiles; $i++) {
             $name = $zip->getNameIndex($i);
             if (!preg_match($partpattern, $name, $m)) {
                 continue;
             }
+            // Compare the unpacked size before unpacking; getFromIndex() never returns more than this size.
+            $size = $zip->statIndex($i)['size'] ?? 0;
+            if ($size <= 0 || $size > $budget) {
+                continue;
+            }
+            $budget -= $size;
             $xml = $zip->getFromIndex($i);
-            if ($xml === false || strlen($xml) > 50 * 1024 * 1024) {
+            if ($xml === false) {
                 continue;
             }
             // Turn paragraph ends into new lines, then drop all markup.
@@ -184,20 +194,26 @@ final class document_parser {
             }
         }
         $pageno = 0;
+        $budget = self::MAXUNPACKED;
         foreach ($streamsbypage as $streams) {
             $pageno++;
             $text = '';
             foreach ($streams as $ref) {
+                if ($budget <= 0) {
+                    break 2;
+                }
                 if (!isset($objects[$ref]) || !preg_match('/stream\r?\n(.*?)\r?\nendstream/s', $objects[$ref], $s)) {
                     continue;
                 }
                 $data = $s[1];
                 if (preg_match('#/FlateDecode#', $objects[$ref])) {
-                    $data = @gzuncompress($data);
-                    if ($data === false) {
+                    // Stops at about the rest of the budget; PHP may overshoot by a part of its buffer.
+                    $data = @gzuncompress($data, $budget);
+                    if ($data === false || strlen($data) > $budget) {
                         continue;
                     }
                 }
+                $budget -= strlen($data);
                 $text .= self::pdf_text_operators($data) . "\n";
             }
             $pages[$pageno] = $text;

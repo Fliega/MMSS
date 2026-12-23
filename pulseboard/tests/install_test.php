@@ -25,12 +25,13 @@
 
 namespace local_pulseboard;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_pulseboard\local\schema_guard::class)]
 /**
  * Install tests.
  *
  * @package    local_pulseboard
+ * @covers     \local_pulseboard\local\schema_guard
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\local_pulseboard\local\schema_guard::class)]
 final class install_test extends \advanced_testcase {
     /**
      * Installed columns match install.xml and defaults exist.

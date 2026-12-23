@@ -25,13 +25,15 @@
 
 namespace local_courseforge;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\backup_local_courseforge_plugin::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\restore_local_courseforge_plugin::class)]
 /**
  * Backup and restore of blueprints.
  *
  * @package    local_courseforge
+ * @covers     \backup_local_courseforge_plugin
+ * @covers     \restore_local_courseforge_plugin
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\backup_local_courseforge_plugin::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\restore_local_courseforge_plugin::class)]
 final class backup_restore_test extends \advanced_testcase {
     /**
      * Blueprints and their source files are copied into the new course.

@@ -30,6 +30,7 @@
         "hascomments": true
     }
 }}
+<ul class="list-group list-group-flush">
 {{#comments}}
 <li class="list-group-item px-1 py-1 d-flex align-items-start gap-2">
     <button type="button" class="btn btn-link btn-sm text-start p-0 me-auto lgf-snippet" data-action="lgf-insert" data-id="{{id}}"
@@ -40,3 +41,4 @@
 </li>
 {{/comments}}
 {{^hascomments}}<li class="list-group-item px-1 small text-body-secondary">{{#str}} nosnippets, local_gradeflow {{/str}}</li>{{/hascomments}}
+</ul>

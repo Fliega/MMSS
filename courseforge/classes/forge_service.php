@@ -45,18 +45,104 @@ final class forge_service {
      * @return array{queued: bool, summary: array|null}
      */
     public static function forge(\stdClass $record, int $userid): array {
-        global $DB;
-        blueprint_manager::require_editable($record);
+        return self::exclusive((int)$record->id, $userid, function () use ($record, $userid) {
+            $record = blueprint_manager::get((int)$record->id);
+            blueprint_manager::require_editable($record);
+            return self::forge_or_queue($record, $userid);
+        });
+    }
+
+    /**
+     * Forge a queued blueprint. Rights and allowance may have changed since it was queued.
+     *
+     * @param int $blueprintid
+     * @param int $userid User who queued it.
+     * @return array|null Summary of created items, null when the blueprint is no longer queued.
+     */
+    public static function forge_queued(int $blueprintid, int $userid): ?array {
+        return self::exclusive($blueprintid, $userid, function () use ($blueprintid, $userid) {
+            $record = blueprint_manager::get($blueprintid);
+            if ($record->status !== 'queued') {
+                return null;
+            }
+            self::require_allowed($record, $userid);
+            return self::run($record, $userid);
+        });
+    }
+
+    /**
+     * Run a callback while nobody else forges this blueprint and the user forges nothing else.
+     *
+     * @param int $blueprintid
+     * @param int $userid
+     * @param callable $callback
+     * @return array|null
+     */
+    private static function exclusive(int $blueprintid, int $userid, callable $callback): ?array {
+        return local\mutex::run('forgeuser' . $userid, 10, fn() => local\mutex::run('forge' . $blueprintid, 10, $callback));
+    }
+
+    /**
+     * Capabilities a user needs in the course to create the items of a document by hand, and to forge.
+     *
+     * @param array $document
+     * @return string[]
+     */
+    public static function required_capabilities(array $document): array {
+        $capabilities = ['local/courseforge:forge', 'moodle/course:update'];
+        foreach ($document['sections'] ?? [] as $section) {
+            foreach ($section['activities'] ?? [] as $activity) {
+                $capabilities[] = 'moodle/course:manageactivities';
+                if (!in_array($activity['type'] ?? '', schema_validator::ACTIVITYTYPES, true)) {
+                    // Rejected by the validator before anything is created.
+                    continue;
+                }
+                $capabilities[] = 'mod/' . $activity['type'] . ':addinstance';
+                if (!empty($activity['rubric']['criteria'])) {
+                    $capabilities[] = 'moodle/grade:managegradingforms';
+                }
+            }
+            if (!empty($section['questions'])) {
+                $capabilities[] = 'moodle/question:add';
+                $capabilities[] = 'moodle/question:managecategory';
+            }
+        }
+        return array_values(array_unique($capabilities));
+    }
+
+    /**
+     * Throw unless the user may create every item and has enough of the daily item allowance left.
+     *
+     * @param \stdClass $record
+     * @param int $userid
+     * @return int Number of items.
+     */
+    private static function require_allowed(\stdClass $record, int $userid): int {
         $document = blueprint_manager::document($record);
         if (!$document) {
             throw new \moodle_exception('error:notgenerated', 'local_courseforge');
         }
         $context = \context_course::instance($record->courseid);
+        foreach (self::required_capabilities($document) as $capability) {
+            require_capability($capability, $context, $userid);
+        }
         $counts = schema_validator::count_items($document);
         budget_manager::assert_item_allowance($userid, $context, $counts['total']);
+        return $counts['total'];
+    }
 
+    /**
+     * Forge now, or queue when the blueprint is large. The caller holds the lock.
+     *
+     * @param \stdClass $record
+     * @param int $userid
+     * @return array{queued: bool, summary: array|null}
+     */
+    private static function forge_or_queue(\stdClass $record, int $userid): array {
+        global $DB;
+        $items = self::require_allowed($record, $userid);
         $threshold = (int)get_config('local_courseforge', 'asyncthreshold');
-        if ($threshold > 0 && $counts['total'] > $threshold) {
+        if ($threshold > 0 && $items > $threshold) {
             $task = new task\forge_blueprint_task();
             $task->set_custom_data(['blueprintid' => $record->id]);
             $task->set_userid($userid);
@@ -69,13 +155,13 @@ final class forge_service {
     }
 
     /**
-     * Create all items. Throws on failure after rolling back.
+     * Create all items. Throws on failure after rolling back. The caller holds the lock.
      *
      * @param \stdClass $record
      * @param int $userid User recorded as the forger.
      * @return array Summary of created items.
      */
-    public static function run(\stdClass $record, int $userid): array {
+    private static function run(\stdClass $record, int $userid): array {
         global $DB;
         $document = schema_validator::validate_blueprint(blueprint_manager::document($record) ?? []);
         $course = get_course($record->courseid);
@@ -157,13 +243,14 @@ final class forge_service {
         $summary = json_decode((string)$record->forgedsummary, true) ?: [];
         $context = \context_course::instance($record->courseid);
         $gradeflow = suite::is_available('gradeflow');
+        $gradeflowlinks = $gradeflow && suite::can_open('gradeflow', $context);
         $activities = [];
         foreach ($summary['activities'] ?? [] as $a) {
             $activities[] = [
                 'name' => $a['name'],
                 'type' => get_string('pluginname', 'mod_' . $a['type']),
                 'url' => (new \moodle_url('/mod/' . $a['type'] . '/view.php', ['id' => $a['cmid']]))->out(false),
-                'gradeflowurl' => ($gradeflow && $a['type'] === 'assign')
+                'gradeflowurl' => ($gradeflowlinks && $a['type'] === 'assign')
                     ? (new \moodle_url('/local/gradeflow/grade.php', ['cmid' => $a['cmid']]))->out(false) : null,
             ];
         }
@@ -173,7 +260,8 @@ final class forge_service {
                 $bloom[] = ['level' => get_string('bloom_' . $level, 'local_courseforge'), 'count' => $summary['bloom'][$level]];
             }
         }
-        $pulse = suite::is_available('pulseboard') ? suite::entry_url('pulseboard', $context) : null;
+        $pulseboard = suite::is_available('pulseboard');
+        $pulse = $pulseboard && suite::can_open('pulseboard', $context) ? suite::entry_url('pulseboard', $context) : null;
         $bankurl = null;
         if (!empty($summary['bankcontextid'])) {
             $bankurl = new \moodle_url('/question/edit.php', ['courseid' => $record->courseid]);
@@ -193,7 +281,7 @@ final class forge_service {
             'bankurl' => $bankurl ? $bankurl->out(false) : null,
             'pulseboardurl' => $pulse ? $pulse->out(false) : null,
             'gradeflowavailable' => $gradeflow,
-            'pulseboardavailable' => (bool)$pulse,
+            'pulseboardavailable' => $pulseboard,
         ];
     }
 }

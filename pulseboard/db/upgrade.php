@@ -30,10 +30,23 @@
  * @return bool
  */
 function xmldb_local_pulseboard_upgrade($oldversion) {
+    global $DB;
     if ($oldversion < 2026121300) {
         // An earlier build of a plugin with this name may exist with another schema.
         \local_pulseboard\local\schema_guard::reconcile();
         upgrade_plugin_savepoint(true, 2026121300, 'local', 'pulseboard');
+    }
+    if ($oldversion < 2026122300) {
+        // Rubric scores of assignments that are still marked without names must not be linked to students.
+        $DB->delete_records_select(
+            'local_pulseboard_mastery',
+            "source = 'rubric' AND cmid IN (SELECT cm.id
+                                              FROM {course_modules} cm
+                                              JOIN {modules} m ON m.id = cm.module AND m.name = 'assign'
+                                              JOIN {assign} a ON a.id = cm.instance
+                                             WHERE a.blindmarking = 1 AND a.revealidentities = 0)"
+        );
+        upgrade_plugin_savepoint(true, 2026122300, 'local', 'pulseboard');
     }
     return true;
 }

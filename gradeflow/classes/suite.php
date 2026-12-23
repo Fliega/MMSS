@@ -106,6 +106,41 @@ final class suite {
     }
 
     /**
+     * Whether the current user may open the page entry_url() leads to.
+     *
+     * @param string $name Short name of an available suite member.
+     * @param \context $context Context the user is working in.
+     * @return bool
+     */
+    public static function can_open(string $name, \context $context): bool {
+        $coursecontext = $context->get_course_context(false);
+        if ($coursecontext && $coursecontext->instanceid == SITEID) {
+            $coursecontext = null;
+        }
+        switch ($name) {
+            case 'courseforge':
+                return $coursecontext ? has_capability('local/courseforge:use', $coursecontext)
+                    : has_capability('local/courseforge:govern', \context_system::instance());
+            case 'gradeflow':
+                if ($context->contextlevel == CONTEXT_MODULE) {
+                    $cm = get_coursemodule_from_id('', $context->instanceid, 0, false, IGNORE_MISSING);
+                    if ($cm && $cm->modname === 'assign') {
+                        return has_all_capabilities(['mod/assign:grade', 'local/gradeflow:grade'], $context);
+                    }
+                }
+                return $coursecontext && has_capability('local/gradeflow:grade', $coursecontext);
+            case 'pulseboard':
+                if ($coursecontext) {
+                    return has_capability('local/pulseboard:viewcourse', $coursecontext);
+                }
+                return $context->contextlevel == CONTEXT_COURSECAT
+                    ? has_capability('local/pulseboard:viewdepartment', $context)
+                    : has_capability('local/pulseboard:viewsite', \context_system::instance());
+        }
+        return false;
+    }
+
+    /**
      * Template context describing all suite members.
      *
      * @param \context $context Context the links are built for.
@@ -117,7 +152,7 @@ final class suite {
         foreach (self::MEMBERS as $index => $name) {
             $installed = self::is_installed($name);
             $available = $installed && self::is_available($name);
-            $url = $available ? self::entry_url($name, $context) : null;
+            $url = $available && self::can_open($name, $context) ? self::entry_url($name, $context) : null;
             $members[] = [
                 'name' => get_string('suite_name_' . $name, 'local_' . $self),
                 'step' => $index + 1,

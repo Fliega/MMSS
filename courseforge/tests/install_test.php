@@ -25,12 +25,13 @@
 
 namespace local_courseforge;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\local\schema_guard::class)]
 /**
  * Install tests.
  *
  * @package    local_courseforge
+ * @covers     \local_courseforge\local\schema_guard
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\local\schema_guard::class)]
 final class install_test extends \advanced_testcase {
     /**
      * Installed columns match install.xml and defaults exist.

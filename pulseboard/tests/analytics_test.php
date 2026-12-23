@@ -25,14 +25,17 @@
 
 namespace local_pulseboard;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(stats_aggregator::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(mastery_service::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(risk_scorer::class)]
 /**
  * Log aggregation, Bloom mastery and the early-warning score.
  *
  * @package    local_pulseboard
+ * @covers     \local_pulseboard\stats_aggregator
+ * @covers     \local_pulseboard\mastery_service
+ * @covers     \local_pulseboard\risk_scorer
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(stats_aggregator::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(mastery_service::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(risk_scorer::class)]
 final class analytics_test extends \advanced_testcase {
     /**
      * Participating events of students end up in daily rows, once.

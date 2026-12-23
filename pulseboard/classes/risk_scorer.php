@@ -97,6 +97,34 @@ final class risk_scorer {
     }
 
     /**
+     * Active students a user may see one by one. In a course with separate groups, users
+     * without moodle/site:accessallgroups only see members of their own groups.
+     *
+     * @param \context_course $context
+     * @param int|null $userid Viewer, the current user by default.
+     * @return int[]
+     */
+    public static function visible_students(\context_course $context, ?int $userid = null): array {
+        global $DB, $USER;
+        $userid = $userid ?? (int)$USER->id;
+        $students = self::students($context);
+        $course = get_course($context->instanceid);
+        if (
+            !$students || (int)groups_get_course_groupmode($course) !== SEPARATEGROUPS
+                || has_capability('moodle/site:accessallgroups', $context, $userid)
+        ) {
+            return $students;
+        }
+        $groups = groups_get_all_groups($course->id, $userid, $course->defaultgroupingid);
+        if (!$groups) {
+            return [];
+        }
+        [$insql, $params] = $DB->get_in_or_equal(array_keys($groups));
+        $members = $DB->get_fieldset_select('groups_members', 'userid', "groupid $insql", $params);
+        return array_values(array_intersect($students, array_map('intval', $members)));
+    }
+
+    /**
      * Overdue milestones per student: items due in the window and the students who completed each.
      *
      * @param int $courseid

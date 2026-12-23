@@ -17,7 +17,7 @@ Teachers usually find out that a student has dropped off when the exam results c
 ## Features
 
 - **Course dashboard**: active students, engagement trend, mastery per Bloom level (Exemplary, Proficient, Developing, At risk) and a per-student mastery heatmap.
-- **Early-warning watchlist**: score from four weighted signals (recency 35, engagement 25, missed milestones 25, grades 15, all adjustable), shown with the factors behind it. Pseudonymous unless the viewer may see identities.
+- **Early-warning watchlist**: score from four weighted signals (recency 35, engagement 25, missed milestones 25, grades 15, all adjustable), shown with the factors behind it. Pseudonymous unless the viewer may see identities. The grades signal and the heatmap need the right to view all grades. In courses with separate groups, teachers see only their own groups.
 - **Nudges**: send a message to selected students through Moodle messaging, with a per-course cooldown.
 - **Risk alerts** to teachers when a student moves into the high band.
 - **Faculty and site dashboards**: category and site roll-ups with k-anonymity (courses below the minimum cohort size are left out) and cached figures.
@@ -82,12 +82,12 @@ Session AJAX functions (`ajax => true`, login required). No external service is 
 
 | Function | Parameters | Returns |
 |---|---|---|
-| `local_pulseboard_send_nudge` | `courseid`, `userids`, `message` | `sent`, `skipped` (cooldown or no permission) |
+| `local_pulseboard_send_nudge` | `courseid`, `userids`, `message` | `sent`, `skipped` (cooldown, or not a student the sender may see) |
 | `local_pulseboard_set_digest` | `contextid`, `frequency` (`off`, `weekly`, `biweekly`, `monthly`) | `subscribed` |
 
 ## Privacy
 
-PulseBoard stores derived data per student (daily activity counts, mastery, risk score and factors), nudges with sender and recipient, and digest subscriptions. The privacy provider exports and deletes all of them. Roll-ups above course level never show individuals and respect the k-anonymity setting.
+PulseBoard stores derived data per student (daily activity counts, mastery, risk score and factors), nudges with sender and recipient, and digest subscriptions. The privacy provider exports and deletes all of them. Rubric scores of assignments with blind marking are left out until the identities are revealed. Roll-ups above course level never show individuals and respect the k-anonymity setting.
 
 ## Suite integration
 

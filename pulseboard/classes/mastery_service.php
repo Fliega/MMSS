@@ -81,6 +81,21 @@ final class mastery_service {
     }
 
     /**
+     * Whether an assignment is still graded without names.
+     *
+     * @param int $cmid
+     * @return bool
+     */
+    public static function is_blind_assignment(int $cmid): bool {
+        global $DB;
+        return $DB->record_exists_sql("SELECT 1
+                                         FROM {course_modules} cm
+                                         JOIN {modules} m ON m.id = cm.module AND m.name = 'assign'
+                                         JOIN {assign} a ON a.id = cm.instance
+                                        WHERE cm.id = ? AND a.blindmarking = 1 AND a.revealidentities = 0", [$cmid]);
+    }
+
+    /**
      * Store the per-criterion scores of GradeFlow's rubric_graded event.
      *
      * @param int $courseid
@@ -179,7 +194,8 @@ final class mastery_service {
     }
 
     /**
-     * Rubric fillings of all assignments of a course, graded in GradeFlow or anywhere else.
+     * Rubric fillings of all assignments of a course, graded in GradeFlow or anywhere else. Assignments
+     * with blind marking are left out until the identities are revealed.
      *
      * @param int $courseid
      * @return int
@@ -190,6 +206,7 @@ final class mastery_service {
                        (SELECT MAX(l2.score) FROM {gradingform_rubric_levels} l2 WHERE l2.criterionid = c.id) AS maxscore
                   FROM {course_modules} cm
                   JOIN {modules} m ON m.id = cm.module AND m.name = 'assign'
+                  JOIN {assign} a ON a.id = cm.instance AND (a.blindmarking = 0 OR a.revealidentities = 1)
                   JOIN {context} ctx ON ctx.instanceid = cm.id AND ctx.contextlevel = :modlevel
                   JOIN {grading_areas} ga ON ga.contextid = ctx.id AND ga.component = 'mod_assign'
                        AND ga.areaname = 'submissions' AND ga.activemethod = 'rubric'

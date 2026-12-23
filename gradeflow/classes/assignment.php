@@ -119,6 +119,10 @@ final class assignment {
     public function manifest(): array {
         global $DB;
         $group = groups_get_activity_group($this->cm, true);
+        // With separate groups, 0 stands for "no group of your own" unless the grader may see all groups.
+        if (!groups_group_visible((int)$group, $this->course, $this->cm)) {
+            return ['students' => [], 'graded' => 0, 'total' => 0];
+        }
         $users = $this->assign->list_participants($group ?: 0, false);
         if (!$users) {
             return ['students' => [], 'graded' => 0, 'total' => 0];
@@ -153,6 +157,17 @@ final class assignment {
             unset($s['sort']);
         }
         return ['students' => $students, 'graded' => count($graded), 'total' => count($students)];
+    }
+
+    /**
+     * Throw unless the student is on the grader's list.
+     *
+     * @param int $userid
+     */
+    public function require_participant(int $userid): void {
+        if (!in_array($userid, array_column($this->manifest()['students'], 'userid'), true)) {
+            throw new \moodle_exception('error:notparticipant', 'local_gradeflow');
+        }
     }
 
     /**

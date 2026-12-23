@@ -25,12 +25,13 @@
 
 namespace local_gradeflow;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_gradeflow\local\schema_guard::class)]
 /**
  * Install tests.
  *
  * @package    local_gradeflow
+ * @covers     \local_gradeflow\local\schema_guard
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\local_gradeflow\local\schema_guard::class)]
 final class install_test extends \advanced_testcase {
     /**
      * Installed columns match install.xml and defaults exist.

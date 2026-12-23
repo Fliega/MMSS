@@ -25,13 +25,15 @@
 
 namespace local_gradeflow;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\backup_local_gradeflow_plugin::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\restore_local_gradeflow_plugin::class)]
 /**
  * Course snippets and notes in course backups.
  *
  * @package    local_gradeflow
+ * @covers     \backup_local_gradeflow_plugin
+ * @covers     \restore_local_gradeflow_plugin
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\backup_local_gradeflow_plugin::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\restore_local_gradeflow_plugin::class)]
 final class backup_restore_test extends \advanced_testcase {
     /**
      * Back up a course and restore it into a new one.

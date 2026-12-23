@@ -25,13 +25,15 @@
 
 namespace local_gradeflow;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(grading_service::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(assignment::class)]
 /**
  * Grading through assign::save_grade and the rubric_graded suite event.
  *
  * @package    local_gradeflow
+ * @covers     \local_gradeflow\grading_service
+ * @covers     \local_gradeflow\assignment
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(grading_service::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(assignment::class)]
 final class grading_service_test extends \advanced_testcase {
     /**
      * Rubric grading stores the grade in mod_assign and fires the suite event with Bloom levels.

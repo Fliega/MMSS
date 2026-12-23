@@ -67,7 +67,7 @@ Uninstall from Site administration > Plugins > Plugins overview. Blueprints, tem
 | Capability | Context | Default roles | Purpose |
 |---|---|---|---|
 | `local/courseforge:use` | course | editingteacher, manager | Open the studio, generate and edit blueprints |
-| `local/courseforge:forge` | course | editingteacher, manager | Write a blueprint into the live course |
+| `local/courseforge:forge` | course | editingteacher, manager | Write a blueprint into the live course. The user also needs the core capabilities for the created items: updating the course, adding the activity types, and adding questions and grading forms |
 | `local/courseforge:managetemplates` | system | coursecreator, manager | Manage shared Prompt Library templates |
 | `local/courseforge:govern` | system | manager | Governance console, allowances, audit ledger |
 | `local/courseforge:bypassquota` | course | manager | Use AI without daily allowance limits |
@@ -101,6 +101,7 @@ See [UPGRADING.md](../UPGRADING.md) for the event payloads.
 ## Known limitations
 
 - Scanned PDFs without a text layer are not read (no OCR). Legacy `.doc` and `.ppt` files are not supported.
+- Source documents are unpacked up to 20 MB of text and markup; what lies beyond is left out.
 - Question types are limited to multiple choice, true/false, short answer and essay.
 - Cost figures are estimates from token counts and the configured prices.
 

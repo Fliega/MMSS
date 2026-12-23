@@ -27,14 +27,17 @@ namespace local_courseforge;
 
 use core_external\external_api;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\external\save_blueprint::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\external\forge_blueprint::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\external\get_blueprint_status::class)]
 /**
  * Tests for the web services, called the way the AJAX service calls them.
  *
  * @package    local_courseforge
+ * @covers     \local_courseforge\external\save_blueprint
+ * @covers     \local_courseforge\external\forge_blueprint
+ * @covers     \local_courseforge\external\get_blueprint_status
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\external\save_blueprint::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\external\forge_blueprint::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\external\get_blueprint_status::class)]
 final class external_test extends \advanced_testcase {
     /**
      * Save, check status and forge through call_external_function().

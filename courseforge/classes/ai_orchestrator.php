@@ -43,6 +43,9 @@ final class ai_orchestrator {
     /** @var int Completion tokens assumed when estimating the cost before a call. */
     public const EXPECTEDCOMPLETION = 3000;
 
+    /** @var int Seconds a call waits for another call of the same user. */
+    private const LOCKWAIT = 60;
+
     /**
      * Whether text generation is available on this site.
      *
@@ -134,43 +137,56 @@ final class ai_orchestrator {
         if ($restricted && get_config('local_courseforge', 'restrictedlocalonly') && !$localonly) {
             throw new \moodle_exception('error:restrictedrouting', 'local_courseforge');
         }
-        $allowance = budget_manager::get_allowance($userid, $context);
-        if (!$allowance['allowexternal'] && !$localonly) {
-            throw new \moodle_exception('error:externalnotallowed', 'local_courseforge');
-        }
+        // One call per user at a time, so parallel requests cannot all pass the allowance check before the first is charged.
+        return local\mutex::run('ai' . $userid, self::LOCKWAIT, function () use (
+            $context,
+            $userid,
+            $systemprompt,
+            $payload,
+            $component,
+            $actioncode,
+            $blueprintid,
+            $courseid,
+            $localonly
+        ) {
+            $allowance = budget_manager::get_allowance($userid, $context);
+            if (!$allowance['allowexternal'] && !$localonly) {
+                throw new \moodle_exception('error:externalnotallowed', 'local_courseforge');
+            }
 
-        // Author instructions and templates are redacted too: they can quote student data.
-        [$prompt, $redacted] = pii_redactor::sanitize(trim($systemprompt . "\n\n" . $payload), $courseid);
-        $estimate = budget_manager::cost(budget_manager::estimate_tokens($prompt), self::EXPECTEDCOMPLETION);
-        budget_manager::assert_within_allowance($userid, $context, $estimate);
+            // Author instructions and templates are redacted too: they can quote student data.
+            [$prompt, $redacted] = pii_redactor::sanitize(trim($systemprompt . "\n\n" . $payload), $courseid);
+            $estimate = budget_manager::cost(budget_manager::estimate_tokens($prompt), self::EXPECTEDCOMPLETION);
+            budget_manager::assert_within_allowance($userid, $context, $estimate);
 
-        $aiaction = new generate_text(contextid: (int)$context->id, userid: $userid, prompttext: $prompt);
-        $response = \core\di::get(manager::class)->process_action($aiaction);
-        $data = $response->get_response_data();
-        $provider = self::provider_names()[0] ?? null;
+            $aiaction = new generate_text(contextid: (int)$context->id, userid: $userid, prompttext: $prompt);
+            $response = \core\di::get(manager::class)->process_action($aiaction);
+            $data = $response->get_response_data();
+            $provider = self::provider_names()[0] ?? null;
 
-        if (!$response->get_success()) {
-            budget_manager::record_usage($userid, $context, $component, $actioncode, [], [
-                'blueprintid' => $blueprintid, 'piiredacted' => $redacted, 'status' => 'failed',
-                'providername' => $provider,
+            if (!$response->get_success()) {
+                budget_manager::record_usage($userid, $context, $component, $actioncode, [], [
+                    'blueprintid' => $blueprintid, 'piiredacted' => $redacted, 'status' => 'failed',
+                    'providername' => $provider,
+                ]);
+                throw new \moodle_exception('error:aifailed', 'local_courseforge', '', s($response->get_errormessage()));
+            }
+            // Providers that do not report tokens are charged by estimate, so allowances still work.
+            if (empty($data['prompttokens'])) {
+                $data['prompttokens'] = budget_manager::estimate_tokens($prompt);
+            }
+            if (empty($data['completiontokens'])) {
+                $data['completiontokens'] = budget_manager::estimate_tokens((string)($data['generatedcontent'] ?? ''));
+            }
+            budget_manager::record_usage($userid, $context, $component, $actioncode, $data, [
+                'blueprintid' => $blueprintid, 'piiredacted' => $redacted, 'providername' => $provider,
             ]);
-            throw new \moodle_exception('error:aifailed', 'local_courseforge', '', s($response->get_errormessage()));
-        }
-        // Providers that do not report tokens are charged by estimate, so allowances still work.
-        if (empty($data['prompttokens'])) {
-            $data['prompttokens'] = budget_manager::estimate_tokens($prompt);
-        }
-        if (empty($data['completiontokens'])) {
-            $data['completiontokens'] = budget_manager::estimate_tokens((string)($data['generatedcontent'] ?? ''));
-        }
-        budget_manager::record_usage($userid, $context, $component, $options['action'] ?? 'generate', $data, [
-            'blueprintid' => $blueprintid, 'piiredacted' => $redacted, 'providername' => $provider,
-        ]);
-        return [
-            'text' => (string)($data['generatedcontent'] ?? ''),
-            'model' => $data['model'] ?? null,
-            'provider' => $provider,
-            'redacted' => $redacted,
-        ];
+            return [
+                'text' => (string)($data['generatedcontent'] ?? ''),
+                'model' => $data['model'] ?? null,
+                'provider' => $provider,
+                'redacted' => $redacted,
+            ];
+        });
     }
 }

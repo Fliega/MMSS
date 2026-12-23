@@ -27,14 +27,17 @@ namespace local_courseforge;
 
 use core_ai\aiactions\responses\response_generate_text;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\budget_manager::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\audit_ledger::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\ai_orchestrator::class)]
 /**
  * Tests for budget_manager, audit_ledger and ai_orchestrator.
  *
  * @package    local_courseforge
+ * @covers     \local_courseforge\budget_manager
+ * @covers     \local_courseforge\audit_ledger
+ * @covers     \local_courseforge\ai_orchestrator
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\budget_manager::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\audit_ledger::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\ai_orchestrator::class)]
 final class governance_test extends \advanced_testcase {
     /**
      * The ledger chain detects tampering and survives privacy rechaining.

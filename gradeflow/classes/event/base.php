@@ -31,6 +31,7 @@ use local_gradeflow\local\actor;
  * Base event with one fire() helper so every event uses the same actor rules.
  *
  * Automatic work (cron, ad hoc tasks, CLI) is logged with userid 0 and other['automatic'] = true.
+ * Events in an assignment with blind marking are anonymous, as those of mod_assign are.
  *
  * @package    local_gradeflow
  */
@@ -67,6 +68,9 @@ abstract class base extends \core\event\base {
         if ($context->contextlevel == CONTEXT_COURSE) {
             $data['courseid'] = $context->instanceid;
         }
+        if ($context->contextlevel == CONTEXT_MODULE && self::is_blind((int)$context->instanceid)) {
+            $data['anonymous'] = 1;
+        }
         /** @var static $event */
         $event = static::create($data);
         if ($snapshot !== null && !empty($event->data['objecttable'])) {
@@ -74,6 +78,21 @@ abstract class base extends \core\event\base {
         }
         $event->trigger();
         return $event;
+    }
+
+    /**
+     * Whether an assignment is still graded without names.
+     *
+     * @param int $cmid
+     * @return bool
+     */
+    private static function is_blind(int $cmid): bool {
+        global $DB;
+        return $DB->record_exists_sql("SELECT 1
+                                         FROM {course_modules} cm
+                                         JOIN {modules} m ON m.id = cm.module AND m.name = 'assign'
+                                         JOIN {assign} a ON a.id = cm.instance
+                                        WHERE cm.id = ? AND a.blindmarking = 1 AND a.revealidentities = 0", [$cmid]);
     }
 
     /**
