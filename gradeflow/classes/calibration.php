@@ -108,7 +108,8 @@ final class calibration {
             }
         }
         return [
-            'name' => format_string($assignment->assign->get_instance()->name, true, ['context' => $assignment->context]),
+            'name' => format_string($assignment->assign->get_instance()->name, true, ['context' => $assignment->context,
+                'escape' => false]),
             'graders' => array_values($graders),
             'hasgraders' => !empty($graders),
             'criteria' => $criteria,

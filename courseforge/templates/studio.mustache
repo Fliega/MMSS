@@ -31,7 +31,7 @@
         "restricted": false, "sourcefilename": "CRISPR_Syllabus_v2.pdf", "sourcepages": 18, "sourceerror": false,
         "sourcetokens": 9200, "instructions": "", "estimate": "0.06", "currency": "CHF", "costperkprompt": 0.0025,
         "costperkcompletion": 0.01, "unlimited": false, "remaining": "14.76", "cap": "15.00", "aiavailable": true,
-        "policyaccepted": true, "canforge": true, "exporturl": "#", "listurl": "#",
+        "policyaccepted": true, "exporturl": "#", "listurl": "#",
         "canvas": {"blueprintid": 4, "editable": true, "generated": false, "document": "", "sections": []},
         "summary": null
     }
@@ -88,12 +88,6 @@
         <div class="col-12 col-xl-8">
             <div data-region="lcf-summary">{{#summary}}{{> local_courseforge/forge_summary }}{{/summary}}</div>
             <div data-region="lcf-canvas">{{#canvas}}{{> local_courseforge/canvas }}{{/canvas}}</div>
-            {{#isdraft}}{{#canforge}}{{#canvas.generated}}
-            <div class="lcf-actionbar d-flex flex-wrap gap-2 justify-content-end border-top pt-3 mt-3">
-                <button type="button" class="btn btn-outline-primary" data-action="lcf-save">{{#str}} savechanges {{/str}}</button>
-                <button type="button" class="btn btn-success" data-action="lcf-forge">{{#str}} forge, local_courseforge {{/str}}</button>
-            </div>
-            {{/canvas.generated}}{{/canforge}}{{/isdraft}}
         </div>
     </div>
 </div>

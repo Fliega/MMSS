@@ -57,8 +57,8 @@ final class boardpack {
      * @return string
      */
     private static function title(int $categoryid): string {
-        $name = $categoryid ? \core_course_category::get($categoryid, MUST_EXIST, true)->get_formatted_name()
-            : format_string(get_site()->fullname);
+        $name = $categoryid ? \core_course_category::get($categoryid, MUST_EXIST, true)->get_formatted_name(['escape' => false])
+            : format_string(get_site()->fullname, true, ['escape' => false]);
         return get_string('boardpack_title', 'local_pulseboard', $name);
     }
 
@@ -75,7 +75,7 @@ final class boardpack {
             get_string('kpi_high', 'local_pulseboard'), get_string('kpi_mastery', 'local_pulseboard'),
         ]];
         foreach ($r['courses'] as $c) {
-            $rows[] = [html_entity_decode($c['name'], ENT_QUOTES, 'UTF-8'), $c['students'], $c['active7'], $c['high'],
+            $rows[] = [$c['name'], $c['students'], $c['active7'], $c['high'],
                 $c['mastery']];
         }
         return $rows;
@@ -146,7 +146,7 @@ final class boardpack {
         }
         $html .= '</tr></thead>';
         foreach ($r['courses'] as $c) {
-            $html .= '<tr><td width="40%">' . $c['name'] . '</td><td width="15%" align="right">' . $c['students']
+            $html .= '<tr><td width="40%">' . s($c['name']) . '</td><td width="15%" align="right">' . $c['students']
                 . '</td><td width="15%" align="right">' . s($c['activepct']) . '</td><td width="15%" align="right">' . $c['high']
                 . '</td><td width="15%" align="right">' . s($c['mastery']) . '</td></tr>';
         }

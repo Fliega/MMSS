@@ -181,4 +181,25 @@ final class access_test extends \advanced_testcase {
         $this->setUser($s->students[0]);
         $this->assertNull($link());
     }
+
+    /**
+     * The assignment list counts only the students a grader may see.
+     */
+    public function test_progress_separate_groups(): void {
+        $this->resetAfterTest();
+        $s = $this->create_group_scenario();
+        $gen = $this->getDataGenerator()->get_plugin_generator('local_gradeflow');
+        foreach ($s->students as $student) {
+            $gen->submit($s->cm, $student);
+        }
+        $count = function (\stdClass $user) use ($s): int {
+            $this->setUser($user);
+            $cm = get_fast_modinfo($s->course, $user->id)->get_cm($s->cm->id);
+            return local\progress::counts([(int)$cm->instance => $cm])[(int)$cm->instance]['submitted'];
+        };
+        $this->assertSame(0, $count($s->tutor));
+        $this->getDataGenerator()->create_group_member(['groupid' => $s->groups[0]->id, 'userid' => $s->tutor->id]);
+        $this->assertSame(1, $count($s->tutor));
+        $this->assertSame(2, $count($s->teacher));
+    }
 }

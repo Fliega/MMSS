@@ -58,16 +58,8 @@ foreach ($modinfo->get_instances_of('assign') as $cm) {
 
 $rows = [];
 if ($cms) {
-    // Two grouped queries for all assignments instead of one per row.
     [$insql, $params] = $DB->get_in_or_equal(array_keys($cms));
-    $submitted = $DB->get_records_sql_menu("SELECT assignment, COUNT(DISTINCT userid)
-                                              FROM {assign_submission}
-                                             WHERE assignment $insql AND latest = 1 AND status = 'submitted'
-                                          GROUP BY assignment", $params);
-    $graded = $DB->get_records_sql_menu("SELECT assignment, COUNT(DISTINCT userid)
-                                           FROM {assign_grades}
-                                          WHERE assignment $insql AND grade >= 0
-                                       GROUP BY assignment", $params);
+    $counts = \local_gradeflow\local\progress::counts($cms);
     $rubrics = $DB->get_records_sql_menu("SELECT cm.instance, 1
                                             FROM {course_modules} cm
                                             JOIN {modules} m ON m.id = cm.module AND m.name = 'assign'
@@ -77,10 +69,10 @@ if ($cms) {
                                                  AND ga.areaname = 'submissions' AND ga.activemethod = 'rubric'
                                            WHERE cm.instance $insql AND cm.course = " . (int)$course->id, $params);
     foreach ($cms as $instance => $cm) {
-        $s = (int)($submitted[$instance] ?? 0);
-        $g = (int)($graded[$instance] ?? 0);
+        $s = $counts[$instance]['submitted'];
+        $g = $counts[$instance]['graded'];
         $rows[] = [
-            'name' => $cm->get_formatted_name(),
+            'name' => $cm->get_formatted_name(['escape' => false]),
             'url' => (new moodle_url('/local/gradeflow/grade.php', ['cmid' => $cm->id]))->out(false),
             'calibrationurl' => has_capability('local/gradeflow:calibrate', context_module::instance($cm->id))
                 ? (new moodle_url('/local/gradeflow/calibration.php', ['cmid' => $cm->id]))->out(false) : null,

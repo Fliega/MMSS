@@ -166,4 +166,80 @@ final class grading_service_test extends \advanced_testcase {
         $this->assertCount(2, $report['criteria']);
         $this->assertTrue($report['criteria'][0]['flag']);
     }
+
+    /**
+     * Saving again keeps the rubric remarks and the formatting that the workspace does not show.
+     */
+    public function test_remarks_and_formatting_are_kept(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator()->get_plugin_generator('local_gradeflow');
+        $s = $gen->create_scenario();
+        $gen->submit($s->cm, $s->students[0]);
+        $this->setUser($s->teacher);
+        $userid = (int)$s->students[0]->id;
+        $assignment = new assignment((int)$s->cm->id);
+        $levels = [];
+        foreach ($assignment->submission($userid)['criteria'] as $criterion) {
+            $levels[$criterion['id']] = $criterion['levels'][0]['id'];
+        }
+        grading_service::save($assignment, $userid, null, $levels, 'Gut');
+        $html = '<p>Siehe <a href="https://example.org/">Quelle</a></p><ul><li>Punkt</li></ul>';
+        $DB->set_field('gradingform_rubric_fillings', 'remark', 'Mehr Belege');
+        $DB->set_field('assignfeedback_comments', 'commenttext', $html);
+
+        $assignment = new assignment((int)$s->cm->id);
+        $shown = $assignment->submission($userid)['feedback'];
+        grading_service::save($assignment, $userid, null, $levels, $shown);
+        $this->assertSame($html, $DB->get_field('assignfeedback_comments', 'commenttext', []));
+        $active = $DB->get_field('grading_instances', 'id', ['status' => \gradingform_instance::INSTANCE_STATUS_ACTIVE]);
+        $this->assertSame(
+            ['Mehr Belege', 'Mehr Belege'],
+            $DB->get_fieldset_select('gradingform_rubric_fillings', 'remark', 'instanceid = ?', [$active])
+        );
+
+        // Changed feedback replaces the old one.
+        grading_service::save($assignment, $userid, null, $levels, 'Neu');
+        $this->assertStringContainsString('Neu', $DB->get_field('assignfeedback_comments', 'commenttext', []));
+        $this->assertStringNotContainsString('Quelle', $DB->get_field('assignfeedback_comments', 'commenttext', []));
+    }
+
+    /**
+     * Feedback is refused when the assignment has no feedback comments. It used to be lost without a word.
+     */
+    public function test_feedback_without_comments_plugin(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $s = $this->getDataGenerator()->get_plugin_generator('local_gradeflow')->create_scenario(false);
+        $DB->set_field('assign_plugin_config', 'value', 0, ['assignment' => $s->cm->instance, 'plugin' => 'comments',
+            'subtype' => 'assignfeedback', 'name' => 'enabled']);
+        $this->setUser($s->teacher);
+        $assignment = new assignment((int)$s->cm->id);
+        $this->expectExceptionMessage(get_string('error:nofeedback', 'local_gradeflow'));
+        grading_service::save($assignment, (int)$s->students[0]->id, 50.0, [], 'Gut');
+    }
+
+    /**
+     * A reopened attempt counts as not graded.
+     */
+    public function test_reopened_attempt(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator()->get_plugin_generator('local_gradeflow');
+        $s = $gen->create_scenario(false);
+        $gen->submit($s->cm, $s->students[0]);
+        $this->setUser($s->teacher);
+        $userid = (int)$s->students[0]->id;
+        $assignment = new assignment((int)$s->cm->id);
+        grading_service::save($assignment, $userid, 40.0, [], '');
+        $this->assertSame(1, $assignment->manifest()['graded']);
+
+        $first = $DB->get_record('assign_submission', ['userid' => $userid, 'latest' => 1]);
+        $DB->set_field('assign_submission', 'latest', 0, ['id' => $first->id]);
+        unset($first->id);
+        $first->attemptnumber++;
+        $first->latest = 1;
+        $DB->insert_record('assign_submission', $first);
+        $this->assertSame(0, (new assignment((int)$s->cm->id))->manifest()['graded']);
+    }
 }

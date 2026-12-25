@@ -75,7 +75,7 @@ $PAGE->requires->js_call_amd('local_gradeflow/grader', 'init');
 
 echo $OUTPUT->header();
 echo $OUTPUT->render_from_template('local_gradeflow/workspace', [
-    'name' => $cm->get_formatted_name(),
+    'name' => $cm->get_formatted_name(['escape' => false]),
     'config' => json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT),
     'blind' => $config['blind'],
     'hasrubric' => $config['hasrubric'],

@@ -89,7 +89,8 @@ class forge_blueprint_task extends \core\task\adhoc_task {
             return;
         }
         $url = new \moodle_url('/local/courseforge/studio.php', ['id' => $record->id]);
-        $params = (object)['title' => format_string($record->title), 'error' => s($error)];
+        // Plain text here, the HTML version is escaped below.
+        $params = (object)['title' => format_string($record->title, true, ['escape' => false]), 'error' => $error];
         $message = new \core\message\message();
         $message->component = 'local_courseforge';
         $message->name = 'forgecomplete';

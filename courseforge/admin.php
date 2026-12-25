@@ -109,7 +109,8 @@ foreach ($DB->get_records_sql($sql, [], $page * $perpage, $perpage) as $row) {
 }
 $departments = [];
 foreach (audit_ledger::spend_by_category($monthstart) as $d) {
-    $departments[] = ['name' => format_string($d->name), 'cost' => format_float((float)$d->cost, 2), 'calls' => (int)$d->calls,
+    $departments[] = ['name' => format_string($d->name, true, ['escape' => false]),
+        'cost' => format_float((float)$d->cost, 2), 'calls' => (int)$d->calls,
         'pct' => $month->cost > 0 ? round((float)$d->cost / (float)$month->cost * 100) : 0];
 }
 

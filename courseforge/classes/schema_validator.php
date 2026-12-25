@@ -313,8 +313,14 @@ final class schema_validator {
      */
     public static function text($value, int $max): string {
         $value = is_scalar($value) ? (string)$value : '';
-        $value = trim(clean_param(strip_tags($value), PARAM_TEXT));
-        return \core_text::substr($value, 0, $max);
+        // Tags only. strip_tags() would also drop everything after a comparison such as "p<0.05".
+        $value = fix_utf8($value);
+        do {
+            // Taking a tag out can join its neighbours to a new one.
+            $before = $value;
+            $value = preg_replace('~<(?=[a-z!/?])[^>]*>?~i', '', $before);
+        } while ($value !== $before);
+        return \core_text::substr(trim($value), 0, $max);
     }
 
     /**

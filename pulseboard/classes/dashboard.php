@@ -86,7 +86,7 @@ final class dashboard {
 
     /**
      * Course figures for one viewer. The cached figures cover the whole course, so a user limited to
-     * some groups gets figures of those only.
+     * some groups gets figures of those only. Without the right to see grades, the bands leave the grades factor out.
      *
      * @param int $courseid
      * @param int|null $userid Viewer, the current user by default.
@@ -95,8 +95,14 @@ final class dashboard {
     public static function visible_figures(int $courseid, ?int $userid = null): array {
         $context = \context_course::instance($courseid);
         $userids = risk_scorer::visible_students($context, $userid);
-        return count($userids) === count(risk_scorer::students($context))
+        $figures = count($userids) === count(risk_scorer::students($context))
             ? self::course_figures($courseid) : self::build_figures($courseid, $userids);
+        if (!has_capability('moodle/grade:viewall', $context, $userid)) {
+            $bands = array_count_values(array_column(self::risk_rows($courseid, $userids, false), 'band'));
+            $figures['high'] = $bands['high'] ?? 0;
+            $figures['medium'] = $bands['medium'] ?? 0;
+        }
+        return $figures;
     }
 
     /**
@@ -238,9 +244,6 @@ final class dashboard {
         $withgrades = has_capability('moodle/grade:viewall', $context);
         $figures = self::visible_figures((int)$course->id);
         $risks = self::risk_rows((int)$course->id, $userids, $withgrades);
-        if (!$withgrades) {
-            $figures['high'] = count(array_filter($risks, fn($r) => $r->band === 'high'));
-        }
         $levels = [];
         $weakest = null;
         foreach (bloom::LEVELS as $level) {
@@ -473,7 +476,8 @@ final class dashboard {
             }
             $rows[] = [
                 'courseid' => (int)$c->id,
-                'name' => format_string($c->fullname, true, ['context' => \context_course::instance($c->id)]),
+                'name' => format_string($c->fullname, true, ['context' => \context_course::instance($c->id),
+                    'escape' => false]),
                 'students' => $f['students'],
                 'active7' => $f['active7'],
                 'activepct' => self::pct($f['students'] ? $f['active7'] / $f['students'] : null),

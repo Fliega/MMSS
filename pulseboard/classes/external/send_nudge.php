@@ -48,7 +48,7 @@ class send_nudge extends external_api {
             'userids' => new external_multiple_structure(
                 new external_value(PARAM_INT, 'Student id, or the dashboard number for users who only see pseudonyms')
             ),
-            'message' => new external_value(PARAM_TEXT, 'Message as plain text'),
+            'message' => new external_value(PARAM_RAW, 'Message as plain text'),
         ]);
     }
 

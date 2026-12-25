@@ -48,7 +48,7 @@ class save_note extends external_api {
             'userid' => new external_value(PARAM_INT, 'Student id'),
             'page' => new external_value(PARAM_INT, 'Page, 0 for the whole submission', VALUE_DEFAULT, 0),
             'type' => new external_value(PARAM_ALPHA, 'note, praise or issue', VALUE_DEFAULT, 'note'),
-            'text' => new external_value(PARAM_TEXT, 'Note text'),
+            'text' => new external_value(PARAM_RAW, 'Note text'),
         ]);
     }
 
@@ -93,7 +93,7 @@ class save_note extends external_api {
                 'id' => new external_value(PARAM_INT, 'Note id'),
                 'page' => new external_value(PARAM_INT, 'Page'),
                 'type' => new external_value(PARAM_ALPHA, 'Type'),
-                'text' => new external_value(PARAM_TEXT, 'Text'),
+                'text' => new external_value(PARAM_RAW, 'Text'),
             ])),
         ]);
     }

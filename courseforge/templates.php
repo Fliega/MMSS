@@ -91,8 +91,8 @@ $rows = [];
 foreach (template_manager::list((int)$USER->id, $cangovern) as $t) {
     $editable = template_manager::can_edit($t, (int)$USER->id);
     $rows[] = [
-        'name' => format_string($t->name),
-        'category' => format_string((string)$t->category),
+        'name' => format_string($t->name, true, ['escape' => false]),
+        'category' => format_string((string)$t->category, true, ['escape' => false]),
         'model' => get_string('model_' . $t->pedagogymodel, 'local_courseforge'),
         'visibility' => get_string('visibility_' . $t->visibility, 'local_courseforge'),
         'usage' => (int)$t->usagecount,

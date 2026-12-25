@@ -40,16 +40,19 @@ if ($courseid) {
     $PAGE->set_url(new moodle_url('/local/pulseboard/index.php', ['courseid' => $course->id]));
     $PAGE->set_pagelayout('incourse');
     $PAGE->set_heading(format_string($course->fullname, true, ['context' => $context]));
+    $PAGE->set_context($context);
     $scope = 'course';
 } else {
     require_login();
     if ($categoryid) {
         $context = context_coursecat::instance($categoryid);
+        $PAGE->set_context($context);
         $PAGE->set_url(new moodle_url('/local/pulseboard/index.php', ['categoryid' => $categoryid]));
         $PAGE->set_heading($context->get_context_name(false));
         $scope = 'category';
     } else {
         $context = context_system::instance();
+        $PAGE->set_context($context);
         $PAGE->set_url(new moodle_url('/local/pulseboard/index.php'));
         $PAGE->set_heading(format_string($SITE->fullname));
         $scope = 'site';
@@ -57,7 +60,6 @@ if ($courseid) {
     require_capability($scope === 'site' ? 'local/pulseboard:viewsite' : 'local/pulseboard:viewdepartment', $context);
     $PAGE->set_pagelayout('report');
 }
-$PAGE->set_context($context);
 $PAGE->set_title(get_string('pluginname', 'local_pulseboard'));
 $PAGE->add_body_class('local-pulseboard');
 
@@ -82,7 +84,7 @@ if ($scope === 'course') {
     $parent = $categoryid ? core_course_category::get($categoryid) : core_course_category::top();
     foreach ($parent->get_children() as $child) {
         if (has_capability('local/pulseboard:viewdepartment', context_coursecat::instance($child->id))) {
-            $children[] = ['name' => $child->get_formatted_name(),
+            $children[] = ['name' => $child->get_formatted_name(['escape' => false]),
                 'url' => (new moodle_url('/local/pulseboard/index.php', ['categoryid' => $child->id]))->out(false)];
         }
     }

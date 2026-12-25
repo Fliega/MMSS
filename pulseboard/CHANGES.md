@@ -6,6 +6,13 @@
 -->
 # PulseBoard change log
 
+## 1.0.3 (2026-12-25)
+
+- The overview and the export no longer end with an error or a debugging message.
+- The course digest leaves the grades factor out of the watchlist numbers when its recipient may not view all grades, like the dashboard does.
+- Messages to learners keep text such as "p<0.05" and are shown as written.
+- Names with characters such as `&` are shown correctly.
+
 ## 1.0.2 (2026-12-25)
 
 Privacy release.

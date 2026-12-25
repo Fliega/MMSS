@@ -154,14 +154,29 @@ final class ai_feedback_drafter {
                 throw new \moodle_exception('error:policy', 'local_gradeflow');
             }
             $action = new generate_text(contextid: (int)$assignment->context->id, userid: (int)$USER->id, prompttext: $prompt);
-            $response = \core\di::get(manager::class)->process_action($action);
-            if (!$response->get_success()) {
-                throw new \moodle_exception('error:aifailed', 'local_gradeflow', '', s($response->get_errormessage()));
+            $response = null;
+            $error = get_string('serverconnection', 'error');
+            try {
+                $response = \core\di::get(manager::class)->process_action($action);
+                $error = (string)$response->get_errormessage();
+            } catch (\Throwable $e) {
+                // Providers throw when the server cannot be reached. The message holds its address, so it is not shown.
+                debugging('GradeFlow AI request failed: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            }
+            if (!$response || !$response->get_success()) {
+                throw new \moodle_exception('error:aifailed', 'local_gradeflow', '', s($error));
             }
             $text = (string)($response->get_response_data()['generatedcontent'] ?? '');
         }
         feedback_drafted::fire($assignment->context, null, [], $userid);
-        return trim(clean_param($text, PARAM_TEXT));
+        // Only tags are removed: strip_tags() would also cut the text after "p<0.05".
+        $text = fix_utf8($text);
+        do {
+            // Taking a tag out can join its neighbours to a new one.
+            $before = $text;
+            $text = preg_replace('~</?[a-z][^<>]*>~i', '', $before);
+        } while ($text !== $before);
+        return trim($text);
     }
 
     /**

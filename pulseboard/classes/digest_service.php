@@ -139,7 +139,8 @@ final class digest_service {
         if ($context->contextlevel == CONTEXT_COURSE) {
             $course = get_course($context->instanceid);
             $f = dashboard::visible_figures((int)$course->id, $userid);
-            $name = format_string($course->fullname, true, ['context' => $context]);
+            // Names stay plain here, the HTML version of the message is escaped as a whole.
+            $name = format_string($course->fullname, true, ['context' => $context, 'escape' => false]);
             $text = get_string('digest_course', 'local_pulseboard', [
                 'name' => $name, 'students' => $f['students'], 'active' => $f['active7'], 'high' => $f['high'],
                 'medium' => $f['medium'], 'mastery' => dashboard::pct($f['mastery']),
@@ -147,7 +148,8 @@ final class digest_service {
         } else {
             $categoryid = $context->contextlevel == CONTEXT_COURSECAT ? (int)$context->instanceid : 0;
             $r = dashboard::rollup($categoryid);
-            $name = $categoryid ? $context->get_context_name(false) : format_string(get_site()->fullname);
+            $name = $categoryid ? $context->get_context_name(false, false, false)
+                : format_string(get_site()->fullname, true, ['escape' => false]);
             $text = get_string('digest_category', 'local_pulseboard', [
                 'name' => $name, 'courses' => count($r['courses']), 'students' => $r['totals']['students'],
                 'active' => $r['totals']['active7'], 'high' => $r['totals']['high'], 'hidden' => $r['hidden'],

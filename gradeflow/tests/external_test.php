@@ -163,4 +163,28 @@ final class external_test extends \advanced_testcase {
         );
         $this->assertTrue($result['error']);
     }
+
+    /**
+     * Plain texts may hold comparison signs, which are no markup.
+     */
+    public function test_comparison_signs(): void {
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator()->get_plugin_generator('local_gradeflow');
+        $s = $gen->create_scenario(false);
+        $gen->submit($s->cm, $s->students[0]);
+        $this->setUser($s->teacher);
+        $_POST['sesskey'] = sesskey();
+        $target = ['cmid' => (int)$s->cm->id, 'userid' => (int)$s->students[0]->id];
+        $text = 'Signifikant bei p<0.05, gut';
+
+        $this->ws('save_grade', $target + ['grade' => '72,5', 'feedback' => $text]);
+        $this->ws('save_note', $target + ['text' => $text]);
+        $sub = $this->ws('get_submission', $target);
+        $this->assertEqualsWithDelta(72.5, $sub['grade'], 0.01);
+        $this->assertSame($text, trim($sub['feedback']));
+        $this->assertSame($text, $sub['notes'][0]['text']);
+        $this->ws('save_comment', ['cmid' => $target['cmid'], 'text' => $text]);
+        $found = $this->ws('list_comments', ['cmid' => $target['cmid'], 'query' => 'p<0.05']);
+        $this->assertSame([$text], array_column($found['comments'], 'text'));
+    }
 }

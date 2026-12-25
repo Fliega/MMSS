@@ -111,7 +111,7 @@ if (!$record) {
         $own = (int)$r->userid === (int)$USER->id;
         $counts = $doc ? schema_validator::count_items($doc) : ['total' => 0];
         $rows[] = [
-            'title' => format_string($r->title),
+            'title' => format_string($r->title, true, ['escape' => false]),
             'url' => (new moodle_url('/local/courseforge/studio.php', ['id' => $r->id]))->out(false),
             'status' => get_string('status_' . $r->status, 'local_courseforge'),
             'statuscode' => $r->status,
@@ -155,7 +155,7 @@ $policyaccepted = ai_orchestrator::policy_accepted((int)$USER->id, $context);
 $templatecontext = [
     'blueprintid' => $record->id,
     'contextid' => $context->id,
-    'title' => format_string($record->title),
+    'title' => format_string($record->title, true, ['escape' => false]),
     'status' => get_string('status_' . $record->status, 'local_courseforge'),
     'isdraft' => $record->status === 'draft',
     'isqueued' => $record->status === 'queued',
@@ -186,13 +186,9 @@ $templatecontext = [
     'cap' => format_float($allowance['cap'], 2),
     'aiavailable' => ai_orchestrator::is_available(),
     'policyaccepted' => $policyaccepted,
-    'canforge' => has_all_capabilities(
-        \local_courseforge\forge_service::required_capabilities(blueprint_manager::document($record) ?? []),
-        $context
-    ),
     'exporturl' => (new moodle_url('/local/courseforge/export.php', ['id' => $record->id]))->out(false),
     'listurl' => $listurl->out(false),
-    'canvas' => $canvas->export_for_template($OUTPUT),
+    'canvas' => $canvas->export_for_template($PAGE->get_renderer('core')),
     'summary' => $record->status === 'forged' ? \local_courseforge\forge_service::export_summary($record) : null,
 ];
 $PAGE->navbar->add(get_string('studio', 'local_courseforge'), $listurl);

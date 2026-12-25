@@ -209,4 +209,29 @@ final class dashboard_test extends \advanced_testcase {
             ['cmid' => $assign->cmid, 'bloomlevel' => 'analyze']
         ), 0.001);
     }
+
+    /**
+     * Course names and comparison signs arrive in messages as they were typed.
+     */
+    public function test_plain_names_in_messages(): void {
+        $this->resetAfterTest();
+        $this->preventResetByRollback();
+        $s = $this->getDataGenerator()->get_plugin_generator('local_pulseboard')->create_course_with_students(2);
+        update_course((object)['id' => $s->course->id, 'fullname' => 'Biologie & Chemie']);
+        $this->setUser($s->teacher);
+        $_POST['sesskey'] = sesskey();
+        $messages = $this->redirectMessages();
+        $result = external_api::call_external_function('local_pulseboard_send_nudge', ['courseid' => $s->course->id,
+            'userids' => [(int)$s->students[0]->id], 'message' => 'Hallo & bis bald <3, p<0.05']);
+        $this->assertFalse($result['error'], json_encode($result));
+        digest_service::set(\context_course::instance($s->course->id), 'weekly');
+        $this->assertSame(1, digest_service::send_due(time()));
+        [$nudge, $digest] = $messages->get_messages();
+        $messages->close();
+        $this->assertStringContainsString('Biologie & Chemie', $nudge->subject);
+        $this->assertStringContainsString('<3, p<0.05', $nudge->fullmessage);
+        $this->assertStringContainsString('Biologie & Chemie', $digest->fullmessage);
+        $this->assertStringContainsString('Biologie &amp; Chemie', $digest->fullmessagehtml);
+        $this->assertStringNotContainsString('&amp;amp;', $digest->fullmessagehtml);
+    }
 }
