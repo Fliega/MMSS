@@ -47,7 +47,7 @@ class save_grade extends external_api {
             'userid' => new external_value(PARAM_INT, 'Student id'),
             'grade' => new external_value(PARAM_RAW, 'Direct grade, empty when a rubric is used', VALUE_DEFAULT, ''),
             'levels' => new external_value(PARAM_RAW, 'JSON object criterionid => levelid', VALUE_DEFAULT, '{}'),
-            'feedback' => new external_value(PARAM_TEXT, 'Feedback as plain text', VALUE_DEFAULT, ''),
+            'feedback' => new external_value(PARAM_RAW, 'Feedback as plain text', VALUE_DEFAULT, ''),
         ]);
     }
 
@@ -75,10 +75,12 @@ class save_grade extends external_api {
             throw new \invalid_parameter_exception('levels must be a JSON object');
         }
         $levels = array_map('intval', $levels);
-        $grade = trim($params['grade']) === '' ? null : unformat_float($params['grade'], true);
-        if ($grade === false) {
+        // Same rule as in the form: a decimal comma is fine in every language.
+        $grade = str_replace(',', '.', trim($params['grade']));
+        if ($grade !== '' && !is_numeric($grade)) {
             throw new \invalid_parameter_exception('grade must be a number');
         }
+        $grade = $grade === '' ? null : (float)$grade;
         $result = \local_gradeflow\grading_service::save($assignment, $params['userid'], $grade, $levels, $params['feedback']);
         $manifest = $assignment->manifest();
         return ['grade' => $result['grade'], 'graded' => $result['graded'], 'gradedcount' => $manifest['graded'],

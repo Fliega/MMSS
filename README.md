@@ -61,7 +61,7 @@ The images are drawn mockups with example data. They show the layout of the page
 | Moodle | 4.5 LTS to 5.3 LTS |
 | PHP | 8.1 or later, as required by the Moodle release |
 | Databases | PostgreSQL and MariaDB (tested) |
-| Release | 1.0.1 (beta) for all three plugins |
+| Release | CourseForge 1.0.2, GradeFlow 1.0.2, PulseBoard 1.0.3 (beta) |
 | Dependencies | None. Optional: a text generation provider in the Moodle AI subsystem |
 
 Only the generation of blueprints in CourseForge and the feedback drafts in GradeFlow use AI. All other functions work

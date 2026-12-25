@@ -98,7 +98,7 @@ class compute_task extends \core\task\scheduled_task {
     private static function alert(int $courseid, array $userids): int {
         $context = \context_course::instance($courseid);
         $course = get_course($courseid);
-        $name = format_string($course->fullname, true, ['context' => $context]);
+        $name = format_string($course->fullname, true, ['context' => $context, 'escape' => false]);
         $url = new \moodle_url('/local/pulseboard/index.php', ['courseid' => $courseid]);
         $sent = 0;
         foreach (get_enrolled_users($context, 'local/pulseboard:viewwatchlist', 0, 'u.*', null, 0, 0, true) as $teacher) {

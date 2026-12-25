@@ -39,6 +39,12 @@ require_once($CFG->dirroot . '/grade/grading/form/lib.php');
  * @package    local_gradeflow
  */
 final class assignment {
+    /** @var string Condition for grades x of the current attempt: a reopened attempt still has to be graded. */
+    public const NEWERATTEMPT = "NOT EXISTS (SELECT 1
+                                               FROM {assign_submission} later
+                                              WHERE later.assignment = x.assignment AND later.userid = x.userid
+                                                    AND later.latest = 1 AND later.attemptnumber > x.attemptnumber)";
+
     /** @var \assign The assignment. */
     public readonly \assign $assign;
 
@@ -136,19 +142,26 @@ final class assignment {
                                                        AND userid $insql
                                               GROUP BY userid", $params);
         $params['assignment2'] = $instanceid;
-        $graded = $DB->get_records_sql_menu("SELECT g.userid, MAX(g.grade)
-                                               FROM {assign_grades} g
-                                              WHERE g.assignment = :assignment2 AND g.grade >= 0 AND g.userid $insql
-                                           GROUP BY g.userid", $params);
+        $graded = $DB->get_records_sql_menu("SELECT x.userid, MAX(x.grade)
+                                               FROM {assign_grades} x
+                                              WHERE x.assignment = :assignment2 AND x.grade >= 0 AND x.userid $insql
+                                                    AND " . self::NEWERATTEMPT . "
+                                           GROUP BY x.userid", $params);
+        $blindids = [];
+        if ($this->is_blind()) {
+            $known = $DB->get_records_menu('assign_user_mapping', ['assignment' => $instanceid], '', 'userid, id');
+            foreach ($users as $user) {
+                $blindids[$user->id] = (int)($known[$user->id] ?? $this->assign->get_uniqueid_for_user($user->id));
+            }
+        }
         $students = [];
         foreach ($users as $user) {
             $students[] = [
                 'userid' => (int)$user->id,
-                'label' => $this->label($user),
+                'label' => $blindids ? get_string('hiddenuser', 'assign') . $blindids[$user->id] : $this->label($user),
                 'submitted' => isset($submitted[$user->id]),
                 'graded' => isset($graded[$user->id]),
-                'sort' => $this->is_blind() ? $this->assign->get_uniqueid_for_user($user->id) : $user->lastname . ' '
-                    . $user->firstname,
+                'sort' => $blindids ? $blindids[$user->id] : $user->lastname . ' ' . $user->firstname,
             ];
         }
         // Submitted work first, then by participant number or name.
@@ -238,17 +251,7 @@ final class assignment {
             }
         }
         $grade = $this->assign->get_user_grade($userid, false);
-        $feedback = '';
-        if ($grade) {
-            $comment = $DB->get_record('assignfeedback_comments', ['grade' => $grade->id]);
-            if ($comment) {
-                $feedback = html_to_text(format_text(
-                    $comment->commenttext,
-                    $comment->commentformat,
-                    ['context' => $this->context]
-                ), 0, false);
-            }
-        }
+        $comment = $grade ? $DB->get_record('assignfeedback_comments', ['grade' => $grade->id]) : null;
         $rubric = $this->rubric();
         return [
             'userid' => $userid,
@@ -259,10 +262,24 @@ final class assignment {
             'files' => $files,
             'onlinetext' => $onlinetext,
             'grade' => ($grade && $grade->grade !== null && $grade->grade >= 0) ? (float)$grade->grade : null,
-            'feedback' => $feedback,
+            'feedback' => $comment ? $this->feedback_text($comment) : '',
             'criteria' => $rubric ? $this->rubric_state($rubric, $grade ? (int)$grade->id : 0) : [],
             'notes' => annotation_manager::list((int)$this->cm->id, $userid),
         ];
+    }
+
+    /**
+     * Stored feedback comment as plain text, the way the workspace shows it.
+     *
+     * @param \stdClass $comment Row of assignfeedback_comments.
+     * @return string
+     */
+    public function feedback_text(\stdClass $comment): string {
+        return html_to_text(
+            format_text($comment->commenttext, $comment->commentformat, ['context' => $this->context]),
+            0,
+            false
+        );
     }
 
     /**

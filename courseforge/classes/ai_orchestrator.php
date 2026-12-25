@@ -160,17 +160,25 @@ final class ai_orchestrator {
             budget_manager::assert_within_allowance($userid, $context, $estimate);
 
             $aiaction = new generate_text(contextid: (int)$context->id, userid: $userid, prompttext: $prompt);
-            $response = \core\di::get(manager::class)->process_action($aiaction);
-            $data = $response->get_response_data();
             $provider = self::provider_names()[0] ?? null;
+            $response = null;
+            $error = get_string('serverconnection', 'error');
+            try {
+                $response = \core\di::get(manager::class)->process_action($aiaction);
+                $error = (string)$response->get_errormessage();
+            } catch (\Throwable $e) {
+                // Providers throw when the server cannot be reached. The message holds its address, so it is not shown.
+                debugging('CourseForge AI request failed: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            }
 
-            if (!$response->get_success()) {
+            if (!$response || !$response->get_success()) {
                 budget_manager::record_usage($userid, $context, $component, $actioncode, [], [
                     'blueprintid' => $blueprintid, 'piiredacted' => $redacted, 'status' => 'failed',
                     'providername' => $provider,
                 ]);
-                throw new \moodle_exception('error:aifailed', 'local_courseforge', '', s($response->get_errormessage()));
+                throw new \moodle_exception('error:aifailed', 'local_courseforge', '', s($error));
             }
+            $data = $response->get_response_data();
             // Providers that do not report tokens are charged by estimate, so allowances still work.
             if (empty($data['prompttokens'])) {
                 $data['prompttokens'] = budget_manager::estimate_tokens($prompt);

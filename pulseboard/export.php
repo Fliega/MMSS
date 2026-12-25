@@ -24,6 +24,7 @@
  */
 
 require(__DIR__ . '/../../config.php');
+require_once($CFG->libdir . '/filelib.php');
 
 $categoryid = optional_param('categoryid', 0, PARAM_INT);
 $format = required_param('format', PARAM_ALPHA);

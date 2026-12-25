@@ -34,6 +34,7 @@
     <p>{{#str}} promptlibrary_intro, local_courseforge {{/str}}</p>
     <a class="btn btn-primary mb-3" href="{{addurl}}">{{#str}} addtemplate, local_courseforge {{/str}}</a>
     {{#hasrows}}
+    <div class="table-responsive">
     <table class="table table-sm generaltable">
         <thead><tr>
             <th scope="col">{{#str}} templatename, local_courseforge {{/str}}</th>
@@ -51,6 +52,7 @@
         {{/rows}}
         </tbody>
     </table>
+    </div>
     {{/hasrows}}
     {{^hasrows}}<p class="text-body-secondary">{{#str}} notemplates, local_courseforge {{/str}}</p>{{/hasrows}}
 </div>

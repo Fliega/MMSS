@@ -109,4 +109,16 @@ final class schema_validator_test extends \advanced_testcase {
         $this->assertEquals(-0.5, schema_validator::nearest_fraction(-0.49));
         $this->assertEquals(1.0, schema_validator::nearest_fraction(1.4));
     }
+
+    /**
+     * Tags are removed from plain texts, comparison signs stay.
+     */
+    public function test_text_keeps_comparisons(): void {
+        $this->assertSame('Fehler bei p<0.05 & a < b', schema_validator::text('<b>Fehler</b> bei p<0.05 & a < b', 255));
+        // Taking out the inner tag must not leave a new one behind.
+        $this->assertSame('alert(1)', schema_validator::text('<<b>script>alert(1)<<i>/script>', 255));
+        $this->assertSame('alert(1)', schema_validator::text('<script>alert(1)</script', 255));
+        $this->assertSame('abc', schema_validator::text('abcdef', 3));
+        $this->assertSame('', schema_validator::text(['x'], 10));
+    }
 }

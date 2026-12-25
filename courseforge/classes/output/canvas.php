@@ -27,6 +27,7 @@ namespace local_courseforge\output;
 
 use local_courseforge\blueprint_manager;
 use local_courseforge\bloom;
+use local_courseforge\forge_service;
 use local_courseforge\schema_validator;
 
 /**
@@ -64,6 +65,10 @@ final class canvas implements \renderable, \templatable {
         $context = [
             'blueprintid' => $this->record->id,
             'editable' => $editable,
+            'canforge' => $editable && has_all_capabilities(
+                forge_service::required_capabilities($doc ?? []),
+                \context_course::instance($this->record->courseid)
+            ),
             'generated' => $doc !== null,
             'document' => $doc ? json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) : '',
             'sections' => [],

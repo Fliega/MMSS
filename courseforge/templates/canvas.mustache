@@ -26,7 +26,7 @@
 
     Example context (json):
     {
-        "blueprintid": 4, "editable": true, "generated": true, "document": "{}", "hassource": true,
+        "blueprintid": 4, "editable": true, "canforge": true, "generated": true, "document": "{}", "hassource": true,
         "counts": {"sections": 1, "activities": 1, "questions": 1, "rubrics": 1, "total": 3},
         "sections": [{"index": 0, "number": 1, "path": "sections.0", "title": "Einführung", "summary": "Overview",
             "first": true, "last": true, "activitycount": 1, "questioncount": 1, "hasactivities": true, "hasquestions": true,
@@ -75,10 +75,10 @@
                 </div>
                 {{#activities}}
                 <div class="lcf-item border-top mt-2 pt-2 ms-4" data-kind="activity" data-section="{{index}}">
-                    <div class="d-flex gap-2 align-items-center">
+                    <div class="d-flex flex-wrap gap-2 align-items-center">
                         <span class="badge text-bg-light">{{typename}}</span>
                         <label class="visually-hidden" for="lcf-an-{{uniqid}}-{{path}}">{{#str}} name {{/str}}</label>
-                        <input type="text" class="form-control form-control-sm" id="lcf-an-{{uniqid}}-{{path}}" value="{{name}}" data-path="{{path}}.name" maxlength="255" {{^editable}}disabled{{/editable}}>
+                        <input type="text" class="form-control form-control-sm flex-grow-1" id="lcf-an-{{uniqid}}-{{path}}" value="{{name}}" data-path="{{path}}.name" maxlength="255" {{^editable}}disabled{{/editable}}>
                         {{#editable}}
                         <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" data-action="lcf-regenerate" data-kind="activity" data-path="{{path}}">{{#str}} regenerate, local_courseforge {{/str}}</button>
                         {{> local_courseforge/canvas_itemtools }}
@@ -182,7 +182,7 @@
             <div class="table-responsive">
                 <table class="table table-sm generaltable">
                     <thead><tr>
-                        <th scope="col">{{#str}} question, question {{/str}}</th>
+                        <th scope="col">{{#str}} question, core {{/str}}</th>
                         <th scope="col">{{#str}} bloomlevel, local_courseforge {{/str}}</th>
                         <th scope="col">{{#str}} source, local_courseforge {{/str}}</th>
                         <th scope="col">{{#str}} excerpt, local_courseforge {{/str}}</th>
@@ -196,6 +196,12 @@
             </div>
             {{/hasmapping}}
         </div>
+        {{#canforge}}
+        <div class="lcf-actionbar d-flex flex-wrap gap-2 justify-content-end border-top pt-3 mt-3">
+            <button type="button" class="btn btn-outline-primary" data-action="lcf-save">{{#str}} savechanges {{/str}}</button>
+            <button type="button" class="btn btn-success" data-action="lcf-forge">{{#str}} forge, local_courseforge {{/str}}</button>
+        </div>
+        {{/canforge}}
         {{/generated}}
     </div>
 </section>

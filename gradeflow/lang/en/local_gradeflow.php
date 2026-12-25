@@ -64,6 +64,7 @@ $string['error:aidisabled'] = 'AI feedback drafts are switched off.';
 $string['error:aifailed'] = 'The AI provider could not draft feedback: {$a}';
 $string['error:disabled'] = 'GradeFlow is switched off on this site.';
 $string['error:graderange'] = 'Enter a grade between 0 and {$a}.';
+$string['error:nofeedback'] = 'Feedback comments are switched off in this assignment, so the text cannot be saved. Clear it, or enable feedback comments in the assignment settings.';
 $string['error:notelength'] = 'Notes need between 1 and 1000 characters.';
 $string['error:nothingtograde'] = 'This assignment has neither submissions nor a grade to give.';
 $string['error:notparticipant'] = 'This user is not a participant of the assignment.';

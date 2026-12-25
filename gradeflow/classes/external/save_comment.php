@@ -44,9 +44,9 @@ class save_comment extends external_api {
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
             'cmid' => new external_value(PARAM_INT, 'Course module id of the assignment'),
-            'text' => new external_value(PARAM_TEXT, 'Snippet text'),
+            'text' => new external_value(PARAM_RAW, 'Snippet text'),
             'scope' => new external_value(PARAM_ALPHA, 'personal, course or site', VALUE_DEFAULT, 'personal'),
-            'hint' => new external_value(PARAM_TEXT, 'Criterion hint', VALUE_DEFAULT, ''),
+            'hint' => new external_value(PARAM_RAW, 'Criterion hint', VALUE_DEFAULT, ''),
         ]);
     }
 

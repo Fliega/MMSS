@@ -46,7 +46,7 @@ class draft_feedback extends external_api {
             'cmid' => new external_value(PARAM_INT, 'Course module id of the assignment'),
             'userid' => new external_value(PARAM_INT, 'Student id'),
             'levels' => new external_value(PARAM_RAW, 'JSON object criterionid => levelid', VALUE_DEFAULT, '{}'),
-            'notes' => new external_value(PARAM_TEXT, 'Grader notes', VALUE_DEFAULT, ''),
+            'notes' => new external_value(PARAM_RAW, 'Grader notes', VALUE_DEFAULT, ''),
             'snippets' => new external_value(PARAM_RAW, 'JSON list of chosen snippet texts', VALUE_DEFAULT, '[]'),
         ]);
     }
@@ -75,7 +75,7 @@ class draft_feedback extends external_api {
         if (!is_array($levels) || !is_array($snippets)) {
             throw new \invalid_parameter_exception('levels and snippets must be JSON');
         }
-        $snippets = array_slice(array_map(fn($s) => clean_param((string)$s, PARAM_TEXT), $snippets), 0, 20);
+        $snippets = array_slice(array_values(array_filter($snippets, 'is_string')), 0, 20);
         $text = \local_gradeflow\ai_feedback_drafter::draft(
             $assignment,
             $params['userid'],
@@ -92,6 +92,6 @@ class draft_feedback extends external_api {
      * @return external_single_structure
      */
     public static function execute_returns(): external_single_structure {
-        return new external_single_structure(['text' => new external_value(PARAM_TEXT, 'Draft feedback')]);
+        return new external_single_structure(['text' => new external_value(PARAM_RAW, 'Draft feedback')]);
     }
 }

@@ -60,7 +60,7 @@ final class nudge_service {
         $cooldown = $configured === false ? 7 : (int)$configured;
         $since = time() - $cooldown * DAYSECS;
         $course = get_course($courseid);
-        $coursename = format_string($course->fullname, true, ['context' => $context]);
+        $coursename = format_string($course->fullname, true, ['context' => $context, 'escape' => false]);
         $result = ['sent' => [], 'skipped' => []];
         foreach (array_unique(array_map('intval', $userids)) as $ref) {
             $userid = $students[$ref] ?? 0;

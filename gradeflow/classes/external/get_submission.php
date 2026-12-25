@@ -89,7 +89,7 @@ class get_submission extends external_api {
             ])),
             'onlinetext' => new external_value(PARAM_RAW, 'Formatted online text'),
             'grade' => new external_value(PARAM_FLOAT, 'Current grade', VALUE_DEFAULT, null, NULL_ALLOWED),
-            'feedback' => new external_value(PARAM_TEXT, 'Current feedback as text'),
+            'feedback' => new external_value(PARAM_RAW, 'Current feedback as text'),
             'criteria' => new external_multiple_structure(new external_single_structure([
                 'id' => new external_value(PARAM_INT, 'Criterion id'),
                 'description' => new external_value(PARAM_RAW, 'Formatted description'),
@@ -106,7 +106,7 @@ class get_submission extends external_api {
                 'id' => new external_value(PARAM_INT, 'Note id'),
                 'page' => new external_value(PARAM_INT, 'Page'),
                 'type' => new external_value(PARAM_ALPHA, 'Type'),
-                'text' => new external_value(PARAM_TEXT, 'Text'),
+                'text' => new external_value(PARAM_RAW, 'Text'),
             ])),
         ]);
     }

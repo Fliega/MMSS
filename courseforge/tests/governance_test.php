@@ -167,4 +167,53 @@ final class governance_test extends \advanced_testcase {
         $this->expectExceptionMessage(get_string('error:noai', 'local_courseforge'));
         ai_orchestrator::generate(\context_system::instance(), 2, 'x', 'y');
     }
+
+    /**
+     * An unreachable AI server gives a clear error without its address and a failed row in the ledger.
+     */
+    public function test_server_down(): void {
+        global $DB;
+        $this->resetAfterTest();
+        if ((new \ReflectionMethod(\core_ai\manager::class, 'is_action_available'))->isStatic()) {
+            $this->markTestSkipped('Moodle 4.5 has static AI manager methods that cannot be mocked.');
+        }
+        $this->setAdminUser();
+        $userid = (int)get_admin()->id;
+        $context = \context_system::instance();
+        $manager = $this->createMock(\core_ai\manager::class);
+        $manager->method('is_action_available')->willReturn(true);
+        $manager->method('get_providers_for_actions')->willReturn([]);
+        $manager->method('process_action')->willThrowException(new \RuntimeException('no route to llm.internal.example'));
+        \core\di::set(\core_ai\manager::class, $manager);
+        \core_ai\manager::user_policy_accepted($userid, $context->id);
+        try {
+            ai_orchestrator::generate($context, $userid, 'x', 'y');
+            $this->fail('The call must fail.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('error:aifailed', $e->errorcode);
+            $this->assertStringNotContainsString('llm.internal.example', $e->getMessage());
+        }
+        $this->assertDebuggingCalled();
+        $this->assertSame(1, $DB->count_records('local_courseforge_audit', ['status' => 'failed']));
+    }
+
+    /**
+     * The canvas offers to forge the course only to people who may do so.
+     */
+    public function test_canvas_export(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $course = $gen->create_course();
+        $teacher = $gen->create_and_enrol($course, 'editingteacher');
+        $this->setUser($teacher);
+        $record = $gen->get_plugin_generator('local_courseforge')->create_blueprint(['courseid' => $course->id]);
+        $output = $PAGE->get_renderer('core');
+        $canvas = fn() => (new output\canvas(blueprint_manager::get((int)$record->id), true))->export_for_template($output);
+        $this->assertTrue($canvas()['canforge']);
+        $roleid = $gen->create_role();
+        assign_capability('moodle/course:manageactivities', CAP_PROHIBIT, $roleid, \context_course::instance($course->id));
+        role_assign($roleid, $teacher->id, \context_course::instance($course->id));
+        $this->assertFalse($canvas()['canforge']);
+    }
 }

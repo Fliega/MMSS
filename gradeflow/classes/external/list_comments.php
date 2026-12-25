@@ -45,7 +45,7 @@ class list_comments extends external_api {
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
             'cmid' => new external_value(PARAM_INT, 'Course module id of the assignment'),
-            'query' => new external_value(PARAM_TEXT, 'Search text', VALUE_DEFAULT, ''),
+            'query' => new external_value(PARAM_RAW, 'Search text', VALUE_DEFAULT, ''),
         ]);
     }
 
@@ -74,9 +74,9 @@ class list_comments extends external_api {
         return new external_single_structure([
             'comments' => new external_multiple_structure(new external_single_structure([
                 'id' => new external_value(PARAM_INT, 'Snippet id'),
-                'text' => new external_value(PARAM_TEXT, 'Text'),
+                'text' => new external_value(PARAM_RAW, 'Text'),
                 'scope' => new external_value(PARAM_ALPHA, 'Scope'),
-                'hint' => new external_value(PARAM_TEXT, 'Criterion hint'),
+                'hint' => new external_value(PARAM_RAW, 'Criterion hint'),
                 'usage' => new external_value(PARAM_INT, 'Times used'),
                 'own' => new external_value(PARAM_BOOL, 'Created by the current user'),
                 'source' => new external_value(PARAM_ALPHA, 'manual or courseforge'),

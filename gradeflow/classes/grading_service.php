@@ -46,15 +46,18 @@ final class grading_service {
      * @return array{grade: float|null, graded: bool}
      */
     public static function save(assignment $assignment, int $userid, ?float $grade, array $levels, string $feedback): array {
+        global $DB;
         $assignment->require_grader();
         $data = (object)[
             'attemptnumber' => -1,
             'addattempt' => 0,
             'applytoall' => 0,
         ];
+        $previous = $assignment->assign->get_user_grade($userid, false);
         $rubric = $assignment->rubric();
         $scores = [];
         if ($rubric) {
+            $remarks = $previous ? self::remarks($rubric, (int)$previous->id) : [];
             $criteria = [];
             foreach ($assignment->rubric_state($rubric, 0) as $criterion) {
                 $levelid = (int)($levels[$criterion['id']] ?? 0);
@@ -62,7 +65,7 @@ final class grading_service {
                 if (!$level) {
                     throw new \moodle_exception('error:rubricincomplete', 'local_gradeflow');
                 }
-                $criteria[$criterion['id']] = ['levelid' => $levelid, 'remark' => ''];
+                $criteria[$criterion['id']] = ['levelid' => $levelid, 'remark' => $remarks[$criterion['id']] ?? ''];
                 $scores[] = ['criterionid' => $criterion['id'], 'score' => $level['score'],
                     'maxscore' => $criterion['maxscore'], 'bloom' => $criterion['bloom'] ?? ''];
             }
@@ -75,10 +78,19 @@ final class grading_service {
             $data->grade = $grade;
         }
         $feedback = trim($feedback);
+        $plugin = $assignment->assign->get_feedback_plugin_by_type('comments');
+        if ($feedback !== '' && !($plugin && $plugin->is_enabled())) {
+            throw new \moodle_exception('error:nofeedback', 'local_gradeflow');
+        }
         $data->assignfeedbackcomments_editor = [
             'text' => $feedback === '' ? '' : text_to_html(s($feedback), false, false, true),
             'format' => FORMAT_HTML,
         ];
+        $comment = $previous ? $DB->get_record('assignfeedback_comments', ['grade' => $previous->id]) : null;
+        if ($comment && self::same_text($assignment->feedback_text($comment), $feedback)) {
+            // The workspace shows plain text. Unchanged feedback keeps its links, lists and other formatting.
+            $data->assignfeedbackcomments_editor = ['text' => $comment->commenttext, 'format' => $comment->commentformat];
+        }
         $assignment->assign->save_grade($userid, $data);
 
         $saved = $assignment->assign->get_user_grade($userid, false);
@@ -91,5 +103,35 @@ final class grading_service {
             ], $userid);
         }
         return ['grade' => $value, 'graded' => $value !== null];
+    }
+
+    /**
+     * Remarks of the current rubric assessment. The workspace does not show them, so they are carried over.
+     *
+     * @param \gradingform_rubric_controller $rubric
+     * @param int $gradeid
+     * @return array criterionid => remark
+     */
+    private static function remarks(\gradingform_rubric_controller $rubric, int $gradeid): array {
+        global $DB;
+        $instances = $DB->get_records('grading_instances', ['definitionid' => $rubric->get_definition()->id, 'itemid' => $gradeid,
+            'status' => \gradingform_instance::INSTANCE_STATUS_ACTIVE], 'timemodified DESC, id DESC', 'id', 0, 1);
+        return $instances ? $DB->get_records_menu(
+            'gradingform_rubric_fillings',
+            ['instanceid' => reset($instances)->id],
+            '',
+            'criterionid, remark'
+        ) : [];
+    }
+
+    /**
+     * Compare two plain texts without looking at line ends and spacing.
+     *
+     * @param string $a
+     * @param string $b
+     * @return bool
+     */
+    private static function same_text(string $a, string $b): bool {
+        return trim(preg_replace('/\s+/u', ' ', $a)) === trim(preg_replace('/\s+/u', ' ', $b));
     }
 }

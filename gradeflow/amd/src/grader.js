@@ -439,7 +439,10 @@ class Workspace {
             this.renderCohort();
             this.highlightCohort();
             this.updateProgress(result.gradedcount, result.total);
-            addToast(this.str.savedgrade.replace('{$a}', this.current.label));
+            // A toast prints HTML, and the name of the learner is text.
+            const safe = document.createElement('div');
+            safe.textContent = this.str.savedgrade.replace('{$a}', () => this.current.label);
+            addToast(safe.innerHTML);
             this.region('saved').textContent = this.str.saved;
             if (this.prefs.autoadvance) {
                 const next = this.students.findIndex((s, i) => i > this.index && !s.graded);

@@ -223,6 +223,10 @@ final class access_test extends \advanced_testcase {
         $this->assertEqualsCanonicalizing([$first, $second], $high());
         $this->set_capability($s->teacher, 'moodle/grade:viewall', CAP_PROHIBIT, $s->context);
         $this->assertSame([$first], $high());
+
+        // The digest counts in the same way.
+        $figures = dashboard::visible_figures((int)$s->course->id, (int)$s->teacher->id);
+        $this->assertSame([1, 1], [$figures['high'], $figures['medium']]);
     }
 
     /**
