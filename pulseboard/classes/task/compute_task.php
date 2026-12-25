@@ -25,6 +25,7 @@
 
 namespace local_pulseboard\task;
 
+use local_pulseboard\dashboard;
 use local_pulseboard\mastery_service;
 use local_pulseboard\risk_scorer;
 
@@ -69,7 +70,7 @@ class compute_task extends \core\task\scheduled_task {
                 $result = risk_scorer::compute_course($courseid);
                 $students += $result['students'];
                 if ($result['newlyhigh'] && get_config('local_pulseboard', 'riskalerts')) {
-                    $alerts += self::alert($courseid, count($result['newlyhigh']));
+                    $alerts += self::alert($courseid, $result['newlyhigh']);
                 }
                 \cache::make('local_pulseboard', 'course_heatmaps')->delete($courseid);
             } catch (\Throwable $e) {
@@ -87,19 +88,24 @@ class compute_task extends \core\task\scheduled_task {
     }
 
     /**
-     * Notify teachers who can see the watchlist.
+     * Notify teachers who can see the watchlist. Each message counts only the students its recipient may see,
+     * and a teacher who may see none of them gets no message.
      *
      * @param int $courseid
-     * @param int $count Students newly in the high band.
+     * @param int[] $userids Students newly in the high band.
      * @return int Messages sent.
      */
-    private static function alert(int $courseid, int $count): int {
+    private static function alert(int $courseid, array $userids): int {
         $context = \context_course::instance($courseid);
         $course = get_course($courseid);
         $name = format_string($course->fullname, true, ['context' => $context]);
         $url = new \moodle_url('/local/pulseboard/index.php', ['courseid' => $courseid]);
         $sent = 0;
         foreach (get_enrolled_users($context, 'local/pulseboard:viewwatchlist', 0, 'u.*', null, 0, 0, true) as $teacher) {
+            $count = count(dashboard::visible_high_students($context, $userids, (int)$teacher->id));
+            if (!$count) {
+                continue;
+            }
             $message = new \core\message\message();
             $message->component = 'local_pulseboard';
             $message->name = 'riskalert';

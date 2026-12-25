@@ -36,6 +36,7 @@ namespace local_pulseboard;
  * @covers     \local_pulseboard\mastery_service
  * @covers     \local_pulseboard\observer
  * @covers     \local_pulseboard\suite
+ * @covers     \local_pulseboard\task\compute_task
  */
 final class access_test extends \advanced_testcase {
     /**
@@ -146,6 +147,82 @@ final class access_test extends \advanced_testcase {
             digest_service::compose($s->context, (int)$s->teacher->id)['text'],
             digest_service::compose($s->context, (int)$s->tutor->id)['text']
         );
+    }
+
+    /**
+     * Run the scheduled task and return the alert text per recipient.
+     *
+     * @return string[] First line of the message by user id.
+     */
+    private function run_alerts(): array {
+        $sink = $this->redirectMessages();
+        ob_start();
+        (new task\compute_task())->execute();
+        $output = ob_get_clean();
+        $messages = array_filter($sink->get_messages(), fn($m) => $m->eventtype === 'riskalert');
+        $sink->close();
+        $this->assertStringNotContainsString('failed', $output);
+        $this->assertStringContainsString(count($messages) . ' alerts', $output);
+        $texts = [];
+        foreach ($messages as $message) {
+            $texts[(int)$message->useridto] = strtok($message->fullmessage, "\n");
+        }
+        return $texts;
+    }
+
+    /**
+     * Expected alert text.
+     *
+     * @param \stdClass $course
+     * @param int $count
+     * @return string
+     */
+    private function alert_text(\stdClass $course, int $count): string {
+        return get_string('riskalert_body', 'local_pulseboard', ['count' => $count, 'course' => $course->fullname]);
+    }
+
+    /**
+     * The alert counts the students its recipient may see. Teachers who may see none of them get no alert.
+     */
+    public function test_alert_separate_groups(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->preventResetByRollback();
+        $dg = $this->getDataGenerator();
+        $s = $this->create_group_course();
+        $third = $dg->create_group(['courseid' => $s->course->id]);
+        $elsewhere = $dg->create_and_enrol($s->course, 'teacher');
+        $dg->create_group_member(['groupid' => $third->id, 'userid' => $elsewhere->id]);
+        $dg->create_and_enrol($s->course, 'teacher');
+        // Both students were active three weeks ago and not since then, so they move into the high band.
+        $DB->delete_records('local_pulseboard_risk');
+        $pulseboard = $dg->get_plugin_generator('local_pulseboard');
+        foreach ($s->students as $student) {
+            $pulseboard->add_activity((int)$s->course->id, (int)$student->id, 20, 30);
+        }
+
+        $this->assertEquals([
+            (int)$s->teacher->id => $this->alert_text($s->course, 2),
+            (int)$s->tutor->id => $this->alert_text($s->course, 1),
+        ], $this->run_alerts());
+        // Nobody is new in the band the next time.
+        $this->assertSame([], $this->run_alerts());
+    }
+
+    /**
+     * The alert does not tell a teacher without the right to see grades that a student is in the high band because of them.
+     */
+    public function test_alert_needs_viewall_for_grades(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $s = $this->create_group_course();
+        [$first, $second] = array_map(fn($u) => (int)$u->id, $s->students);
+        $DB->delete_records('local_pulseboard_risk', ['userid' => $second]);
+        $this->add_risk((int)$s->course->id, $second, ['recency' => 35, 'engagement' => 20, 'grades' => 15]);
+        $high = fn() => dashboard::visible_high_students($s->context, [$first, $second], (int)$s->teacher->id);
+        $this->assertEqualsCanonicalizing([$first, $second], $high());
+        $this->set_capability($s->teacher, 'moodle/grade:viewall', CAP_PROHIBIT, $s->context);
+        $this->assertSame([$first], $high());
     }
 
     /**

@@ -6,6 +6,13 @@
 -->
 # PulseBoard change log
 
+## 1.0.2 (2026-12-25)
+
+Privacy release.
+
+- The alert about students who move into the high band counts only the students its recipient may see. In courses with separate groups it counted the whole course, also for teachers limited to their own groups. Teachers who may see none of these students get no alert.
+- For teachers without the right to view all grades, the alert leaves out the grades factor, like the watchlist does.
+
 ## 1.0.1 (2026-12-23)
 
 Security and privacy release. In courses with separate groups, teachers without access to all groups now see figures, watchlist, heatmap and digest of their own groups only and can nudge only those students. Students whose enrolment ended or is suspended no longer appear on the watchlist. The grades factor and the per-student mastery need the right to view all grades (`moodle/grade:viewall`). Rubric scores of assignments with blind marking are not linked to students until the identities are revealed; scores stored earlier are removed by the upgrade. Pages with pseudonyms no longer contain user ids, course digests stop when the subscriber can no longer open the course, and suite links appear only for users who may open them. The privacy provider lists every stored field and covers tables kept from an earlier build.

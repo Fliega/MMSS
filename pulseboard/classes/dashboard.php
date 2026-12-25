@@ -167,6 +167,25 @@ final class dashboard {
     }
 
     /**
+     * Those of some students whom a viewer sees in the high band: only students of the own groups in a course
+     * with separate groups, and without the grades factor for a viewer who may not see grades.
+     *
+     * @param \context_course $context
+     * @param int[] $userids Students to check.
+     * @param int $viewerid
+     * @return int[]
+     */
+    public static function visible_high_students(\context_course $context, array $userids, int $viewerid): array {
+        $visible = array_intersect(risk_scorer::visible_students($context, $viewerid), $userids);
+        if (!$visible) {
+            return [];
+        }
+        $withgrades = has_capability('moodle/grade:viewall', $context, $viewerid);
+        $rows = self::risk_rows((int)$context->instanceid, $visible, $withgrades);
+        return array_values(array_map(fn($r) => (int)$r->userid, array_filter($rows, fn($r) => $r->band === 'high')));
+    }
+
+    /**
      * Format a share as a whole percentage, or a dash.
      *
      * @param float|null $value 0 to 1.
