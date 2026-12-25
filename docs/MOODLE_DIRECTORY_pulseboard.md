@@ -25,7 +25,7 @@ The score from 0 to 100 is a simple calculation from four signals: days since th
 
 The score is a hint to look closer and perhaps ask how things are going. It is no prediction and no assessment. A student may be ill, may work offline or may have an extension, which the calculation does not consider. It should never be used for grades, admission or other decisions about a person.
 
-Teachers can write a short message to selected students. A waiting period, seven days by default, prevents several messages to the same student. Teachers are told when students move into the high band; this alert can be switched off.
+Teachers can write a short message to selected students. A waiting period, seven days by default, prevents several messages to the same student. Teachers are told how many of the students they may see moved into the high band; this alert can be switched off.
 
 ### For departments and the whole site
 
