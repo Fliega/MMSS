@@ -16,6 +16,8 @@
 - Assignments with a scale and no rubric, with a marking guide or with several markers show a link to the standard grading page, because GradeFlow cannot save their grades.
 - Unsaved work was lost when a grader had to log in again: from Moodle 5.3 on, the storage it was kept in is emptied at every
   login. A second copy in the browser now brings it back.
+- A participant whose name looks like markup, such as `<b>Ann</b>`, no longer blocks the grading page. It ended with "Invalid response value detected" for all participants.
+- On Moodle 4.5, secondary texts are dark enough to read, and select boxes, distances and font sizes look like on newer versions.
 - Unsaved work belongs to one grader. Before Moodle 5.3, the next grader at the same computer got the unsaved feedback of the
   first one. Drafts from before this update do not say who wrote them, so they are deleted when the workspace opens: save
   open work before updating.

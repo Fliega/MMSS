@@ -94,6 +94,25 @@ final class external_test extends \advanced_testcase {
     }
 
     /**
+     * A name that looks like markup is returned as it is. The pages escape it.
+     */
+    public function test_name_with_markup(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator()->get_plugin_generator('local_gradeflow');
+        $s = $gen->create_scenario();
+        $gen->submit($s->cm, $s->students[1]);
+        $DB->update_record('user', (object)['id' => $s->students[1]->id, 'firstname' => '<b>Ann</b>', 'lastname' => 'p<0.05']);
+        $this->setUser($s->teacher);
+        $_POST['sesskey'] = sesskey();
+        $args = ['cmid' => (int)$s->cm->id];
+        $labels = array_column($this->ws('get_manifest', $args)['students'], 'label', 'userid');
+        $this->assertSame('<b>Ann</b> p<0.05', $labels[$s->students[1]->id]);
+        $args['userid'] = (int)$s->students[1]->id;
+        $this->assertSame('<b>Ann</b> p<0.05', $this->ws('get_submission', $args)['label']);
+    }
+
+    /**
      * Comment bank through the web services.
      */
     public function test_comment_bank(): void {

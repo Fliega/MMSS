@@ -45,6 +45,13 @@ if (!$CFG->debugdeveloper) {
     cli_error('This script is for test sites only. Set debugging to DEVELOPER first.');
 }
 
+// The sample questions of Moodle need the developer packages (composer install).
+$autoload = file_exists($CFG->dirroot . '/vendor/autoload.php') ? $CFG->dirroot : dirname($CFG->dirroot);
+if (!file_exists($autoload . '/vendor/autoload.php')) {
+    cli_error('Run "composer install" in the folder of Moodle first.');
+}
+require_once($autoload . '/vendor/autoload.php');
+
 \core\session\manager::set_user(get_admin());
 $generator = new testing_data_generator();
 $run = userdate(time(), '%y%m%d%H%M%S');

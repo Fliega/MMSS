@@ -73,7 +73,7 @@ CourseForge 1.0.3, GradeFlow 1.0.3 and PulseBoard 1.0.4, 26 and 27 December 2026
 
 | What | How much |
 | --- | --- |
-| Unit tests | 135 tests with 591 checks (54, 42 and 39 tests), on Moodle 5.3 with PostgreSQL and MariaDB, and on Moodle 4.5 with PostgreSQL |
+| Unit tests | 136 tests with 595 checks (54, 43 and 39 tests), on Moodle 5.3 with PostgreSQL and MariaDB, and on Moodle 4.5 with PostgreSQL |
 | Browser tests | 9 scenarios in Chrome on Moodle 5.3 |
 | Size | 240 students with 220 submissions graded one after the other; a course with 300 students and 58,800 log entries; 146 courses in one board pack |
 | Figures | Grades compared with the gradebook, activity and mastery compared with separate database counts |

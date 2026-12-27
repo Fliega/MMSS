@@ -17,6 +17,7 @@
 - Two teachers who send a nudge at the same moment no longer both reach the same student, and other pages open while many messages are sent.
 - A course reset that unenrols students deletes what was stored about them.
 - The explanations in the watchlist are readable on phones.
+- On Moodle 4.5, secondary texts are dark enough to read, and select boxes, distances and font sizes look like on newer versions.
 
 ## 1.0.3 (2026-12-25)
 

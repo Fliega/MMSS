@@ -134,6 +134,8 @@ The tests use neither a network nor a model.
 - [ ] TP-217 Note on page 2 of a PDF file: only graders see it.
 - [ ] TP-218 Calibration after two graders worked on the same assignment: means as in your own calculation, large gaps have the label
   "Discuss", also readable in dark mode.
+- [ ] TP-219 Give a student the first name `<b>Ann</b>`: the list and the page show the name with its signs, not in bold, and the message
+  after saving as well. Auto: `test_name_with_markup`.
 
 ### Two graders, locked grades
 
@@ -224,6 +226,8 @@ The tests use neither a network nor a model.
   members of Lab 2 to 6 have not missed the report of the lab. In course 1, students who were enrolled today and have not been
   there drop from medium or high to low. Unsaved drafts in the browser are gone.
 - [ ] TP-415 Main pages at 390, 768, 1366 and 1920 pixels, light and dark: nothing is cut off, the browser console is empty.
+- [ ] TP-416 The same pages on Moodle 4.5 at 390 and 1366 pixels, beside those of Moodle 5.3. Grey texts are readable, badges have a colour,
+  select boxes have a border, and no text for screen readers ("New snippet", "Section title", "Actions") is visible on the page.
 
 ## Real test
 

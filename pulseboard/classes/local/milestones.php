@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Explainable early-warning scores.
+ * Work that was due, and who has handed it in, completed it or does not have to do it.
  *
  * @package    local_pulseboard
  * @copyright  2026 Fliega {@link https://github.com/Fliega}

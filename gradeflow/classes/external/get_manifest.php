@@ -72,7 +72,7 @@ class get_manifest extends external_api {
         return new external_single_structure([
             'students' => new external_multiple_structure(new external_single_structure([
                 'userid' => new external_value(PARAM_INT, 'Student id'),
-                'label' => new external_value(PARAM_TEXT, 'Name or blind participant label'),
+                'label' => new external_value(PARAM_RAW, 'Name or blind participant label'),
                 'submitted' => new external_value(PARAM_BOOL, 'Has a submitted submission'),
                 'graded' => new external_value(PARAM_BOOL, 'Has a grade'),
             ])),
