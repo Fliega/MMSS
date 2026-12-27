@@ -127,7 +127,8 @@ final class assignment {
         if ($method && $method !== 'rubric') {
             return 'error:method';
         }
-        if ((float)$this->assign->get_instance()->grade < 0) {
+        // With a rubric, Moodle itself turns the points into an item of the scale.
+        if ((float)$this->assign->get_instance()->grade < 0 && !$this->rubric()) {
             return 'error:scale';
         }
         // Moodle 5.2 and later: several markers give marks, and the grade is calculated from them.
@@ -174,6 +175,20 @@ final class assignment {
     }
 
     /**
+     * Grade as people read it: a number, an item of the scale, or a dash without a grade.
+     *
+     * @param \stdClass|false|null $grade Row of assign_grades.
+     * @return string
+     */
+    public function grade_text($grade): string {
+        if (!$grade || $grade->grade === null || $grade->grade < 0) {
+            return '-';
+        }
+        $max = (int)$this->assign->get_instance()->grade;
+        return $max < 0 ? (string)(make_grades_menu($max)[(int)$grade->grade] ?? '-') : format_float((float)$grade->grade, 2);
+    }
+
+    /**
      * Cohort list for the workspace, in the order graders step through it.
      *
      * @return array{students: array, graded: int, total: int}
@@ -203,6 +218,9 @@ final class assignment {
                                               WHERE x.assignment = :assignment2 AND x.grade >= 0 AND x.userid $insql
                                                     AND " . self::NEWERATTEMPT . "
                                            GROUP BY x.userid", $params);
+        if ($this->assign->get_instance()->teamsubmission) {
+            ['submitted' => $submitted, 'graded' => $graded] = local\team::state($this->assign->get_instance(), array_keys($users));
+        }
         $blindids = [];
         if ($this->is_blind()) {
             $known = $DB->get_records_menu('assign_user_mapping', ['assignment' => $instanceid], '', 'userid, id');

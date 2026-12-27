@@ -349,6 +349,105 @@ final class grading_service_test extends \advanced_testcase {
     }
 
     /**
+     * Work that one member handed in waits for a grade for every member, also when Moodle keeps no row for the others.
+     */
+    public function test_team_members_wait_for_a_grade(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $dg = $this->getDataGenerator();
+        $s = $dg->get_plugin_generator('local_gradeflow')->create_scenario(false);
+        $DB->set_field('assign', 'teamsubmission', 1, ['id' => $s->cm->instance]);
+        $DB->set_field('assign', 'submissiondrafts', 1, ['id' => $s->cm->instance]);
+        [$writer, $partner] = array_map(fn($student) => (int)$student->id, $s->students);
+        $other = (int)$dg->create_and_enrol($s->course, 'student')->id;
+        $alone = (int)$dg->create_and_enrol($s->course, 'student')->id;
+        $team = $dg->create_group(['courseid' => $s->course->id]);
+        $second = $dg->create_group(['courseid' => $s->course->id]);
+        $reading = $dg->create_group(['courseid' => $s->course->id, 'participation' => 0]);
+        foreach ([[$team, $writer], [$team, $partner], [$reading, $partner], [$second, $other]] as [$group, $userid]) {
+            $dg->create_group_member(['groupid' => $group->id, 'userid' => $userid]);
+        }
+        $this->setUser($writer);
+        $assign = new \assign($s->context, null, null);
+        $notices = [];
+        $assign->save_submission((object)['userid' => $writer, 'onlinetext_editor' => ['text' => 'Report', 'format' => FORMAT_HTML,
+            'itemid' => file_get_unused_draft_itemid()]], $notices);
+        $assign->submit_for_grading((object)['userid' => $writer], $notices);
+
+        $this->setUser($s->teacher);
+        $cms = [$s->cm->instance => get_fast_modinfo($s->course)->get_cm($s->cm->id)];
+        $state = function (string $key) use ($s): array {
+            $students = array_filter((new assignment((int)$s->cm->id))->manifest()['students'], fn($student) => $student[$key]);
+            $ids = array_column($students, 'userid');
+            sort($ids);
+            return $ids;
+        };
+        $this->assertSame([$writer, $partner], $state('submitted'));
+        $this->assertSame(['submitted' => 2, 'graded' => 0, 'pending' => 2], local\progress::counts($cms)[$s->cm->instance]);
+        grading_service::save(new assignment((int)$s->cm->id), $writer, 70.0, [], '');
+        $this->assertSame([$writer], $state('graded'));
+        $this->assertSame(['submitted' => 2, 'graded' => 1, 'pending' => 1], local\progress::counts($cms)[$s->cm->instance]);
+
+        // The team gets another attempt, which one member hands in again.
+        $first = $DB->get_record('assign_submission', ['assignment' => $s->cm->instance, 'groupid' => $team->id, 'userid' => 0]);
+        $DB->set_field('assign_submission', 'latest', 0, ['id' => $first->id]);
+        unset($first->id);
+        $DB->insert_record('assign_submission', (object)(['attemptnumber' => 1, 'latest' => 1] + (array)$first));
+        $this->assertSame([], $state('graded'));
+        $this->assertSame(['submitted' => 2, 'graded' => 0, 'pending' => 2], local\progress::counts($cms)[$s->cm->instance]);
+        $this->assertNotContains($alone, $state('submitted'));
+    }
+
+    /**
+     * Moodle turns the points of a rubric into an item of the scale. That works, so the workspace allows it.
+     */
+    public function test_rubric_with_scale(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $s = $this->getDataGenerator()->get_plugin_generator('local_gradeflow')->create_scenario();
+        $scale = $this->getDataGenerator()->create_scale(['scale' => 'Not yet,Pass,Pass with distinction']);
+        $DB->set_field('assign', 'grade', -$scale->id, ['id' => $s->cm->instance]);
+        $second = $this->getDataGenerator()->create_and_enrol($s->course, 'editingteacher');
+        $student = (int)$s->students[0]->id;
+        $this->setUser($s->teacher);
+        $assignment = new assignment((int)$s->cm->id);
+        $this->assertNull($assignment->unsupported());
+        $levels = [];
+        foreach ($assignment->rubric_state($assignment->rubric(), 0) as $criterion) {
+            $levels[$criterion['id']] = end($criterion['levels'])['id'];
+        }
+        $this->assertEquals(3, grading_service::save($assignment, $student, null, $levels, 'Well done', 0)['grade']);
+        $state = $assignment->submission($student);
+        $this->assertEquals(3, $state['grade']);
+        foreach ($state['criteria'] as $criterion) {
+            $chosen = array_filter($criterion['levels'], fn($level) => $level['selected']);
+            $this->assertSame([$levels[$criterion['id']]], array_column($chosen, 'id'));
+        }
+        $this->assertSame(1, $assignment->manifest()['graded']);
+
+        $this->setUser($second);
+        $this->expectExceptionMessage('Pass with distinction');
+        grading_service::save($assignment, $student, null, $levels, 'Second', 0);
+    }
+
+    /**
+     * The message about another grader does not invent a grade of zero when that grader took the grade back.
+     */
+    public function test_two_graders_and_no_grade(): void {
+        $this->resetAfterTest();
+        $s = $this->getDataGenerator()->get_plugin_generator('local_gradeflow')->create_scenario(false);
+        $second = $this->getDataGenerator()->create_and_enrol($s->course, 'editingteacher');
+        $student = (int)$s->students[0]->id;
+        $assignment = new assignment((int)$s->cm->id);
+        $this->setUser($s->teacher);
+        grading_service::save($assignment, $student, 60.0, [], 'First');
+        grading_service::save($assignment, $student, null, [], 'Please hand in again');
+        $this->setUser($second);
+        $this->expectExceptionMessage('The grade is now -, given by James Carter.');
+        grading_service::save($assignment, $student, 30.0, [], 'Second', 0);
+    }
+
+    /**
      * Grades without a submission do not hide work that waits, and suspended people are not counted.
      */
     public function test_pending_count(): void {

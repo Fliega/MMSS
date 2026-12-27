@@ -101,7 +101,7 @@ final class grading_service {
         if ($gradetime !== null && assignment::grade_time($previous, $comment) !== $gradetime) {
             $other = \core_user::get_user((int)($previous->grader ?? 0));
             throw new \moodle_exception('error:gradechanged', 'local_gradeflow', '', (object)[
-                'grade' => $previous && $previous->grade >= 0 ? format_float((float)$previous->grade, 2) : '-',
+                'grade' => $assignment->grade_text($previous),
                 'grader' => $other ? fullname($other) : '?',
             ]);
         }

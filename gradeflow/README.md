@@ -166,8 +166,8 @@ The event data is described in [UPGRADING.md](../UPGRADING.md).
   addition.
 - DOCX and other office files are offered as downloads and are not converted on the server.
 - Saving waits for the server. Unsaved work is protected by drafts in the browser.
-- Rubrics and point grades are supported. For assignments with a marking guide, a scale or several markers, the workspace
-  links to the standard grading page.
+- Rubrics and point grades are supported. For assignments with a marking guide, a scale without a rubric or several
+  markers, the workspace links to the standard grading page.
 - A grade for the work of a team is saved for the one student who is open, not for the whole team.
 
 ## Roadmap

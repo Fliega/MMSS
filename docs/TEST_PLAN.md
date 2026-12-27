@@ -136,12 +136,20 @@ The tests use neither a network nor a model.
   the first grade is still stored. Saving again replaces it. Auto: `test_two_graders`.
 - [ ] TP-221 Lock or override the grade in the gradebook, then save: the page says that it was not saved. Auto: `test_locked_grade`.
 - [ ] TP-222 Marking workflow, state *Released*: the same.
-- [ ] TP-223 Scale, marking guide, several markers: a hint with a link to the standard page instead of a grade field.
-  Auto: `test_unsupported_methods`.
+- [ ] TP-223 Scale without a rubric, marking guide, several markers: a hint with a link to the standard page instead of a grade
+  field. Auto: `test_unsupported_methods`.
+- [ ] TP-224 Give the assignment with the scale a rubric. The most points give "Pass with distinction", the fewest "Not yet", the
+  same in the workspace, in the standard grader and in the gradebook. Auto: `test_rubric_with_scale`.
+- [ ] TP-225 `second` has a student open. `teacher` gives 15, then empties the grade and leaves the feedback. `second` saves: the
+  message says that the grade is "-", not 0.00. Auto: `test_two_graders_and_no_grade`.
 
 ### Groups, teams, blind marking
 
 - [ ] TP-230 Team assignment: every member shows the submission of the team. Auto: `test_team_submission`.
+- [ ] TP-234 Team assignment with *Require students to click the submit button*. One member of Lab 1 submits, and another member is
+  also in a group for which *Enable participation* is off. All 40 are "Submitted". Grade the one who submitted: 39 stay to
+  grade, in the list and on the overview. Allow another attempt: nobody is graded any more. Auto:
+  `test_team_members_wait_for_a_grade`.
 - [ ] TP-231 Blind marking: neither the list, the file names, the messages nor the source of the page contain a name.
 - [ ] TP-232 As `tutor`, call `local_gradeflow_get_submission`, `save_grade`, `save_note` and `draft_feedback` for a student of another
   group: refused. Auto: `access_test`.
@@ -151,6 +159,8 @@ The tests use neither a network nor a model.
 
 - [ ] TP-240 Log out in a second window, then save: the login page opens. After the login, the text and the levels are back.
   Auto: `grading.feature`.
+- [ ] TP-243 Moodle 4.5, one browser: `teacher` types feedback without saving and logs out. `second` logs in and opens the same
+  student: the field is empty. `teacher` logs in again: the text is back. Auto: `grading.feature`.
 - [ ] TP-241 Provider never answers: the draft ends after five minutes with a message, other pages open meanwhile.
 - [ ] TP-242 Course reset with *Delete all submissions*: the notes are gone, the course snippets stay. Auto: `test_course_reset`.
 
@@ -160,7 +170,8 @@ The tests use neither a network nor a model.
 
 - [ ] TP-310 Compare events, active students and last access with your own count in `logstore_standard_log`. A second run of the task
   adds nothing.
-- [ ] TP-311 Work of a team, handed in by one member: nobody of the team has missed it. Auto: `figures_test`.
+- [ ] TP-311 Work of a team, handed in by one member: nobody of the team has missed it, also not a member who
+  is in a second group for which *Enable participation* is off. Auto: `figures_test`.
 - [ ] TP-312 Hidden work, an extension, an exception for a group, a restriction: not missed by those concerned. Auto: `figures_test`.
 - [ ] TP-313 Enrol a student today: not in the high band tomorrow. A course that starts next week has no watchlist and no alert.
   Auto: `figures_test`.
@@ -196,7 +207,9 @@ The tests use neither a network nor a model.
 - [ ] TP-413 Back up the course with users, restore it, back up the copy and restore that one: blueprints, snippets, notes, mastery and
   nudges have the same numbers three times. Auto: `backup_restore_test` of each plugin.
 - [ ] TP-414 Install the versions before this one, work with them, update: grades, blueprints and subscriptions are unchanged. The scores
-  of PulseBoard change with the next nightly run.
+  of PulseBoard change with the next nightly run: in course 2, the hidden assignment is no longer due (3 instead of 4), and the
+  members of Lab 2 to 6 have not missed the report of the lab. In course 1, students who were enrolled today and have not been
+  there drop from medium or high to low. Unsaved drafts in the browser are gone.
 - [ ] TP-415 Main pages at 390, 768, 1366 and 1920 pixels, light and dark: nothing is cut off, the browser console is empty.
 
 ## Real test

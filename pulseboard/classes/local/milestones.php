@@ -137,7 +137,8 @@ final class milestones {
         }
         $groups = array_flip($DB->get_fieldset('assign_submission', 'groupid', $where + ['userid' => 0]));
         $memberships = [];
-        foreach (groups_get_all_groups($this->courseid, 0, (int)$assign->teamsubmissiongroupingid, 'g.id', true) as $group) {
+        // Teams are made of the groups for participation only.
+        foreach (groups_get_all_groups($this->courseid, 0, (int)$assign->teamsubmissiongroupingid, 'g.id', true, true) as $group) {
             foreach (array_keys($group->members) as $userid) {
                 $memberships[$userid][] = (int)$group->id;
             }

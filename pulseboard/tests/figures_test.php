@@ -82,6 +82,27 @@ final class figures_test extends \advanced_testcase {
     }
 
     /**
+     * A group that is not for participation, such as a reading list, does not take a student out of the team.
+     */
+    public function test_team_submission_with_other_group(): void {
+        $this->resetAfterTest();
+        $dg = $this->getDataGenerator();
+        $s = $dg->get_plugin_generator('local_pulseboard')->create_course_with_students(2);
+        [$writer, $partner] = array_map(fn($u) => (int)$u->id, $s->students);
+        $team = $dg->create_group(['courseid' => $s->course->id]);
+        $reading = $dg->create_group(['courseid' => $s->course->id, 'participation' => 0]);
+        foreach ([[$team, $writer], [$team, $partner], [$reading, $partner]] as [$group, $userid]) {
+            $dg->create_group_member(['groupid' => $group->id, 'userid' => $userid]);
+        }
+        $assign = $this->due_assignment($s->course, ['teamsubmission' => 1]);
+        $this->setUser($writer);
+        $dg->get_plugin_generator('mod_assign')->create_submission(['userid' => $writer, 'cmid' => $assign->cmid,
+            'onlinetext' => 'From both of us']);
+        $result = (new milestones((int)$s->course->id, [$writer, $partner], time()))->count();
+        $this->assertEquals([$writer => 1, $partner => 1], $result['done']);
+    }
+
+    /**
      * Hidden work is not due, and extensions, exceptions and restrictions excuse the students they are for.
      */
     public function test_later_dates_and_hidden_work(): void {

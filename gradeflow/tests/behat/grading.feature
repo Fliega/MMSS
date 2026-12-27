@@ -67,6 +67,33 @@ Feature: Grading in the GradeFlow workspace
     Then I should see "Report of Ann"
     And the field "lgf-feedback" matches value "Half written"
 
+  @javascript
+  Scenario: The next grader at the same computer does not get the draft of the first one
+    Given the following "users" exist:
+      | username | firstname | lastname | email                |
+      | teacher2 | Rolf      | Frei     | teacher2@example.com |
+    And the following "course enrolments" exist:
+      | user     | course | role           |
+      | teacher2 | C1     | editingteacher |
+    And I am on the "Statistics A" "course" page logged in as "teacher1"
+    And I navigate to "GradeFlow" in current page administration
+    And I click on "Report 1" "link" in the "region-main" "region"
+    And I should see "Report of Ann"
+    And I set the field "lgf-feedback" to "Half written by Petra"
+    # Newer versions of Moodle empty the storage at a login, older ones do not.
+    When "teacher2" logs in and the browser keeps the drafts of GradeFlow
+    And I am on "Statistics A" course homepage
+    And I navigate to "GradeFlow" in current page administration
+    And I click on "Report 1" "link" in the "region-main" "region"
+    And I should see "Report of Ann"
+    Then the field "lgf-feedback" matches value ""
+    And "teacher1" logs in and the browser keeps the drafts of GradeFlow
+    And I am on "Statistics A" course homepage
+    And I navigate to "GradeFlow" in current page administration
+    And I click on "Report 1" "link" in the "region-main" "region"
+    And I should see "Report of Ann"
+    And the field "lgf-feedback" matches value "Half written by Petra"
+
   Scenario: Students do not find GradeFlow in their course
     When I am on the "Statistics A" "course" page logged in as "student1"
     Then I should not see "GradeFlow"

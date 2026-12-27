@@ -73,14 +73,15 @@ CourseForge 1.0.3, GradeFlow 1.0.3 and PulseBoard 1.0.4, 26 December 2026:
 
 | What | How much |
 | --- | --- |
-| Unit tests | 129 tests with 570 checks (54, 37 and 38 tests), on Moodle 5.3 with PostgreSQL and MariaDB, and on Moodle 4.5 with PostgreSQL |
-| Browser tests | 8 scenarios in Chrome on Moodle 5.3 |
+| Unit tests | 133 tests with 586 checks (54, 40 and 39 tests), on Moodle 5.3 with PostgreSQL and MariaDB, and on Moodle 4.5 with PostgreSQL |
+| Browser tests | 9 scenarios in Chrome on Moodle 5.3 |
 | Size | 240 students with 220 submissions graded one after the other; a course with 300 students and 58,800 log entries; 146 courses in one board pack |
 | Figures | Grades compared with the gradebook, activity and mastery compared with separate database counts |
 | Local model | Three blueprints with `qwen2.5:7b`, 115 to 154 seconds each |
 | Failures | AI server stopped, hanging, answering with an error, empty, or with malformed or malicious text; ended sessions; two people at once |
 | Rights | Every page as student, tutor of one group, tutor without a group, teacher, manager and administrator |
 | Alone and together | Each plugin without the other two, and all three together |
+| Update | From 1.0.2, 1.0.2 and 1.0.3 with 420 grades, 540 scores, blueprints, notes and subscriptions: unchanged by the update |
 
 Not tested: paid AI services, larger models, other browsers than Chrome, screen readers and real phones. These figures do not
 replace a trial on your own site. The [test plan](docs/TEST_PLAN.md) has all cases, the test data and the measured times.

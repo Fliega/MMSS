@@ -70,6 +70,28 @@ const run = async(operation) => {
     }
 };
 
+/**
+ * Key of a draft in localStorage. It names the grader, because some versions of Moodle keep the storage at a login, and the
+ * next grader at the same computer must not get the draft.
+ *
+ * @param {Number} cmid
+ * @param {Number} userid The learner.
+ * @returns {String}
+ */
+export const draftKey = (cmid, userid) => `local_gradeflow_draft_${Config.userId}_${cmid}_${userid}`;
+
+/**
+ * Delete drafts of version 1.0.2 and earlier. Their keys do not say who wrote them, so nobody may see them.
+ */
+const forgetUnowned = () => {
+    try {
+        Object.keys(window.localStorage).filter(key => /^local_gradeflow_draft_\d+_\d+$/.test(key))
+            .forEach(key => window.localStorage.removeItem(key));
+    } catch (e) {
+        // Private windows may refuse the storage.
+    }
+};
+
 const owned = (key) => `${Config.userId}/${key}`;
 
 /**
@@ -94,20 +116,23 @@ export const forget = (key) => run(store => store.delete(owned(key)));
  *
  * @returns {Promise}
  */
-export const recover = () => run(store => {
-    store.openCursor().onsuccess = (e) => {
-        const cursor = e.target.result;
-        if (!cursor) {
-            return;
-        }
-        if (Date.now() - cursor.value.time > MAXAGE) {
-            cursor.delete();
-        } else if (cursor.key.startsWith(owned(''))) {
-            const key = cursor.key.slice(owned('').length);
-            if (window.localStorage.getItem(key) === null) {
-                window.localStorage.setItem(key, cursor.value.value);
+export const recover = () => {
+    forgetUnowned();
+    return run(store => {
+        store.openCursor().onsuccess = (e) => {
+            const cursor = e.target.result;
+            if (!cursor) {
+                return;
             }
-        }
-        cursor.continue();
-    };
-});
+            if (Date.now() - cursor.value.time > MAXAGE) {
+                cursor.delete();
+            } else if (cursor.key.startsWith(owned(''))) {
+                const key = cursor.key.slice(owned('').length);
+                if (window.localStorage.getItem(key) === null) {
+                    window.localStorage.setItem(key, cursor.value.value);
+                }
+            }
+            cursor.continue();
+        };
+    });
+};

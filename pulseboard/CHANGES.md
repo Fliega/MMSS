@@ -8,7 +8,7 @@
 
 ## 1.0.4 (2026-12-26)
 
-- Missed milestones were wrong in several cases, so that students looked at risk who were not. Work handed in by one member now counts for the whole team, hidden activities do not count, and neither does work for which a student has an extension, an exception or no access.
+- Missed milestones were wrong in several cases, so that students looked at risk who were not. Work handed in by one member now counts for the whole team, also for members who are in a further group without participation, hidden activities do not count, and neither does work for which a student has an extension, an exception or no access.
 - Students who had just enrolled were in the high band before they could open the course, and courses were scored before their start. New students are now measured from the start of the course or of their enrolment.
 - After a second attempt, only the latest rubric counts for the mastery. The points of all attempts used to be added up.
 - Mastery from deleted attempts, removed tags and withdrawn grades disappears with the next nightly run.

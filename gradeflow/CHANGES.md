@@ -12,10 +12,13 @@
 - When Moodle refuses a grade because it is locked, overridden in the gradebook or already released, the page says so. It used to report the grade as saved.
 - An emptied grade field removes the grade. The old grade used to stay.
 - Moving on to the next student while a grade was being saved could delete the draft of that student and mark the wrong person as graded. An AI draft could end up in the feedback of the next student. Both are fixed, and quick steps with J and K always end at the right student.
-- The workspace shows the work of a team for all its members. It used to be empty.
-- Assignments with a scale, a marking guide or several markers show a link to the standard grading page, because GradeFlow cannot save their grades.
+- The workspace shows the work of a team for all its members. It used to be empty. Members who did not hand in themselves count as submitted as well, in the list and in the progress on the overview, so "All submitted work is graded" no longer appears too early.
+- Assignments with a scale and no rubric, with a marking guide or with several markers show a link to the standard grading page, because GradeFlow cannot save their grades.
 - Unsaved work was lost when a grader had to log in again: from Moodle 5.3 on, the storage it was kept in is emptied at every
   login. A second copy in the browser now brings it back.
+- Unsaved work belongs to one grader. Before Moodle 5.3, the next grader at the same computer got the unsaved feedback of the
+  first one. Drafts from before this update do not say who wrote them, so they are deleted when the workspace opens: save
+  open work before updating.
 - The marked rows of the calibration report are readable in dark mode.
 - The progress on the overview counts only people who are enrolled at the moment.
 - The state of a submission is readable next to long names in the list.

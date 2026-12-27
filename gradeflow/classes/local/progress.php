@@ -102,6 +102,17 @@ final class progress {
             $out[$instance] = ['submitted' => (int)($submitted[$instance] ?? 0), 'graded' => (int)($graded[$instance] ?? 0),
                 'pending' => (int)($pending[$instance] ?? 0)];
         }
+        $fields = 'id, course, teamsubmissiongroupingid';
+        $teams = $DB->get_records_select('assign', "id $insql AND teamsubmission = 1", $params, '', $fields);
+        if ($teams) {
+            $sql = "SELECT DISTINCT x.userid FROM {user_enrolments} x WHERE x.userid > 0 $group";
+            $userids = $DB->get_fieldset_sql($sql, $params);
+            foreach ($teams as $assign) {
+                $state = team::state($assign, $userids);
+                $out[$assign->id] = ['submitted' => count($state['submitted']), 'graded' => count($state['graded']),
+                    'pending' => count(array_diff_key($state['submitted'], $state['graded']))];
+            }
+        }
         return $out;
     }
 }

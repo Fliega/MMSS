@@ -30,7 +30,7 @@ import Notification from 'core/notification';
 import Pending from 'core/pending';
 import {add as addToast} from 'core/toast';
 import {getStrings} from 'core/str';
-import {keep, forget, recover} from 'local_gradeflow/drafts';
+import {draftKey, keep, forget, recover} from 'local_gradeflow/drafts';
 
 const call = (methodname, args) => Promise.resolve(Ajax.call([{methodname, args}])[0]);
 const render = (name, context) => Promise.resolve(Templates.renderForPromise(name, context));
@@ -333,7 +333,7 @@ class Workspace {
      * @returns {String} localStorage key of a student.
      */
     draftKey(userid) {
-        return `local_gradeflow_draft_${this.config.cmid}_${userid}`;
+        return draftKey(this.config.cmid, userid);
     }
 
     /**
