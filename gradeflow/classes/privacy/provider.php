@@ -240,8 +240,8 @@ class provider implements
     }
 
     /**
-     * Delete users' data in a context. Notes written by a grader stay for the student and lose the author;
-     * course snippets of a teacher are removed with the author.
+     * Delete users' data in a context. Notes written by a grader stay for the student and lose the author,
+     * and so do course snippets, as after the deletion of the account (see \local_gradeflow\observer::user_deleted()).
      *
      * @param \context $context
      * @param int[] $userids
@@ -259,8 +259,10 @@ class provider implements
             $DB->set_field_select('local_gradeflow_annotations', 'graderid', 0, "cmid = :cmid AND graderid $insql", $params);
         } else if ($context->contextlevel == CONTEXT_COURSE) {
             $params['courseid'] = $context->instanceid;
-            $DB->delete_records_select(
+            $DB->set_field_select(
                 'local_gradeflow_comments',
+                'userid',
+                0,
                 "courseid = :courseid AND scope = 'course' AND userid $insql",
                 $params
             );
@@ -270,13 +272,14 @@ class provider implements
     }
 
     /**
-     * Data held in the user context.
+     * Data held in the user context. Site-wide snippets are used by all graders: they stay and lose their author.
      *
      * @param int $userid
      */
     private static function delete_user_level(int $userid): void {
         global $DB;
         $DB->delete_records('local_gradeflow_prefs', ['userid' => $userid]);
-        $DB->delete_records_select('local_gradeflow_comments', "userid = ? AND scope <> 'course'", [$userid]);
+        $DB->delete_records('local_gradeflow_comments', ['userid' => $userid, 'scope' => 'personal']);
+        $DB->set_field('local_gradeflow_comments', 'userid', 0, ['userid' => $userid, 'scope' => 'site']);
     }
 }

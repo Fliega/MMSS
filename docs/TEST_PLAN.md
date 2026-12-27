@@ -173,6 +173,9 @@ The tests use neither a network nor a model.
   notes of the other course are complete. Auto: `test_course_deletion`.
 - [ ] TP-245 Install GradeFlow 1.0.2, put notes on submissions, delete one of two courses and update. The rows of the deleted course
   are gone, those of the other one are unchanged.
+- [ ] TP-246 As an administrator who also grades, create a personal, a course and a site snippet. Approve a deletion request for this
+  person: the personal one is gone, the other two are still offered to `second` and have no author. Deleting an account does the
+  same. Auto: `privacy_provider_test`.
 
 ## PulseBoard
 

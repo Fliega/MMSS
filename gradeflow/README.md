@@ -142,6 +142,7 @@ The workspace uses AJAX functions that require a logged-in session. No external 
 ## Security and privacy
 
 - Snippets and notes are stored with their author, and preferences per grader. The Privacy API exports and deletes them.
+  Shared snippets stay for the other graders: when the author is deleted or asks for deletion, only the name is removed.
 - For a feedback draft, the AI provider receives the selected rubric levels, the notes and the snippets of the grader. The
   submission and its files are never sent. The name and e-mail address of the student are removed if a grader typed them.
 - When CourseForge is available, drafts use its allowances, redaction and audit ledger.

@@ -26,6 +26,8 @@
 - A course reset that deletes the submissions deletes the notes on them as well.
 - When a whole course is deleted, the notes on the submissions of its assignments are deleted as well. They used to stay in the
   database. The update removes those that earlier versions left behind; notes of existing assignments are not touched.
+- A deletion request of one grader deleted the snippets that this person had shared with the course or the whole site. Now they
+  stay without an author, as after the deletion of the account. Personal snippets are deleted.
 
 ## 1.0.2 (2026-12-25)
 
