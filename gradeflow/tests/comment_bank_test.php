@@ -124,6 +124,38 @@ final class comment_bank_test extends \advanced_testcase {
     }
 
     /**
+     * Core deletes the activities of a course without telling. Notes of other courses stay.
+     */
+    public function test_course_deletion(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator()->get_plugin_generator('local_gradeflow');
+        $courses = [];
+        $cmids = [];
+        foreach (['deleted', 'emptied', 'kept'] as $name) {
+            $s = $generator->create_scenario(false);
+            $this->setUser($s->teacher);
+            annotation_manager::create(new assignment((int)$s->cm->id), (int)$s->students[0]->id, 1, 'issue', 'Check n<30');
+            $courses[$name] = $s->course;
+            $cmids[$name] = (int)$s->cm->id;
+        }
+        $this->setAdminUser();
+        $this->assertSame(3, $DB->count_records('local_gradeflow_annotations'));
+
+        delete_course($courses['deleted'], false);
+        $this->assertEqualsCanonicalizing(
+            [$cmids['emptied'], $cmids['kept']],
+            array_map('intval', $DB->get_fieldset_select('local_gradeflow_annotations', 'cmid', '1 = 1'))
+        );
+        // A restore that replaces the content of a course.
+        remove_course_contents($courses['emptied']->id, false);
+        $this->assertSame([$cmids['kept']], array_map(
+            'intval',
+            $DB->get_fieldset_select('local_gradeflow_annotations', 'cmid', '1 = 1')
+        ));
+    }
+
+    /**
      * The AI prompt never contains the student's name.
      */
     public function test_prompt_has_no_name(): void {

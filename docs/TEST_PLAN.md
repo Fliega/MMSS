@@ -113,6 +113,11 @@ The tests use neither a network nor a model.
   name of somebody outside the course stays, see "Security and privacy" of the README. Auto: `pii_redactor_test`.
 - [ ] TP-141 Export and delete the data of a teacher. The ledger is still intact afterwards. Auto: `privacy_provider_test`.
 
+### Layout
+
+- [ ] TP-142 Open the studio of a course at 390 pixels, light and dark. The page does not scroll sideways, and long names below
+  *Accepted file types* go on in the next line.
+
 ## GradeFlow
 
 ### Teacher
@@ -163,6 +168,11 @@ The tests use neither a network nor a model.
   student: the field is empty. `teacher` logs in again: the text is back. Auto: `grading.feature`.
 - [ ] TP-241 Provider never answers: the draft ends after five minutes with a message, other pages open meanwhile.
 - [ ] TP-242 Course reset with *Delete all submissions*: the notes are gone, the course snippets stay. Auto: `test_course_reset`.
+- [ ] TP-244 Put a note on submissions in two courses and delete the first course, once with the recycle bin turned off and once
+  through the recycle bin. When the course is really gone, `local_gradeflow_annotations` has no row of its assignments, and the
+  notes of the other course are complete. Auto: `test_course_deletion`.
+- [ ] TP-245 Install GradeFlow 1.0.2, put notes on submissions, delete one of two courses and update. The rows of the deleted course
+  are gone, those of the other one are unchanged.
 
 ## PulseBoard
 

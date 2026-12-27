@@ -58,7 +58,17 @@ final class observer {
     }
 
     /**
-     * Remove course snippets of a deleted course. Notes go with their activities.
+     * Remove notes of the activities that were deleted together with the content of their course.
+     *
+     * @param \core\event\course_content_deleted $event
+     */
+    public static function course_content_deleted(\core\event\course_content_deleted $event): void {
+        global $DB;
+        $DB->delete_records_select('local_gradeflow_annotations', 'cmid NOT IN (SELECT id FROM {course_modules})');
+    }
+
+    /**
+     * Remove course snippets of a deleted course. Notes go with the content of the course.
      *
      * @param \core\event\course_deleted $event
      */

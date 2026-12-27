@@ -17,6 +17,7 @@
 - A typing error in the allowance of a role no longer switches AI off for that role; the stored value stays.
 - Failed calls in the audit ledger have a label and are readable in dark mode.
 - The links to the settings in the governance console appear only for people who may open them.
+- The studio no longer scrolls sideways on phones. The list of file types below the upload field was wider than the screen.
 
 ## 1.0.2 (2026-12-25)
 

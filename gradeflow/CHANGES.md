@@ -24,6 +24,8 @@
 - The state of a submission is readable next to long names in the list.
 - Feedback drafts end after 5 minutes when the AI server does not answer, do not block other pages, and leave out the name of the student only where it is a word of its own.
 - A course reset that deletes the submissions deletes the notes on them as well.
+- When a whole course is deleted, the notes on the submissions of its assignments are deleted as well. They used to stay in the
+  database. The update removes those that earlier versions left behind; notes of existing assignments are not touched.
 
 ## 1.0.2 (2026-12-25)
 

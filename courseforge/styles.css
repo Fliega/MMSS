@@ -167,3 +167,8 @@
 .mmss-suite-panel .fw-bold {
     font-weight: 700;
 }
+
+/* The list of file types below the upload field has long names without spaces. */
+.path-local-courseforge .form-filetypes-descriptions {
+    overflow-wrap: anywhere;
+}

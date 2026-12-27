@@ -30,10 +30,17 @@
  * @return bool
  */
 function xmldb_local_gradeflow_upgrade($oldversion) {
+    global $DB;
+
     if ($oldversion < 2026121300) {
         // An earlier build of a plugin with this name may exist with another schema.
         \local_gradeflow\local\schema_guard::reconcile();
         upgrade_plugin_savepoint(true, 2026121300, 'local', 'gradeflow');
+    }
+    if ($oldversion < 2026122601) {
+        // Notes stayed when a whole course was deleted. Those of existing activities are kept.
+        $DB->delete_records_select('local_gradeflow_annotations', 'cmid NOT IN (SELECT id FROM {course_modules})');
+        upgrade_plugin_savepoint(true, 2026122601, 'local', 'gradeflow');
     }
     return true;
 }
