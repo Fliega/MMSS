@@ -69,7 +69,7 @@ without a provider.
 
 ## Quality
 
-CourseForge 1.0.3, GradeFlow 1.0.3 and PulseBoard 1.0.4, 26 December 2026:
+CourseForge 1.0.3, GradeFlow 1.0.3 and PulseBoard 1.0.4, 26 and 27 December 2026:
 
 | What | How much |
 | --- | --- |
