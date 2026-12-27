@@ -21,8 +21,6 @@ who may need support before the end of a course.
 Questions, activities and rubric criteria with Bloom tags are used to calculate mastery per cognitive level. The score is a
 heuristic with configurable weights. No model is trained, and the calculation takes place on the Moodle server.
 
-> **Status:** This is a beta release. Test it on a staging site before using it in production.
-
 ## Features
 
 ### Course dashboard
@@ -61,7 +59,7 @@ The images are drawn mockups with example data. They show the layout of the page
 | Moodle | 4.5 LTS to 5.3 LTS |
 | PHP | 8.1 or later, as required by the Moodle release |
 | Databases | PostgreSQL and MariaDB (tested) |
-| Release | 1.0.4 (beta) |
+| Release | 1.1.0 |
 | Dependencies | Standard log store (`logstore_standard`) and cron. Optional: CourseForge and GradeFlow |
 
 Without the other plugins of the suite, mastery is calculated from quiz questions and activities that are tagged

@@ -54,7 +54,6 @@ CourseForge is part of the Moodle Modular Studio Suite (MMSS). Each plugin works
 
 ### Limits of this version
 
-- This is a beta release. Try it on a test site first.
 - Drafts cannot be generated without an AI provider.
 - New activities are visible and new questions are ready for use as soon as they are created. Hide the course while you check it.
 - AI drafts contain mistakes and need a review by a person who knows the subject.

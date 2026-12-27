@@ -61,7 +61,6 @@ Without them, add tags such as bloom:apply to questions and activities yourself.
 
 ### Known limits
 
-- This is a beta release.
 - The dashboards have no filters for term, group or period yet.
 - Activity in Moodle is not the same as learning. Work outside Moodle does not appear.
 
