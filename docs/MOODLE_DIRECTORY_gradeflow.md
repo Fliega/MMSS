@@ -67,7 +67,7 @@ GradeFlow belongs to the Moodle Modular Studio Suite (MMSS). It needs neither of
 - Notes belong to a page and cannot be drawn on the document. For that, use Annotate PDF in Moodle.
 - Word and other office files are not converted for display.
 
-GradeFlow is a beta release. Test it with a copy of a real assignment before a large marking round.
+Test it with a copy of a real assignment before a large marking round.
 
 ## Tags
 

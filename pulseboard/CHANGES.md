@@ -6,6 +6,12 @@
 -->
 # PulseBoard change log
 
+## 1.1.0 (2026-12-27)
+
+First stable version. The code is the same as in 1.0.4.
+
+- All browser tests also run in Firefox now.
+
 ## 1.0.4 (2026-12-26)
 
 - Missed milestones were wrong in several cases, so that students looked at risk who were not. Work handed in by one member now counts for the whole team, also for members who are in a further group without participation, hidden activities do not count, and neither does work for which a student has an extension, an exception or no access.

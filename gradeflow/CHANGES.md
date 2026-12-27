@@ -6,6 +6,12 @@
 -->
 # GradeFlow change log
 
+## 1.1.0 (2026-12-27)
+
+First stable version. The code is the same as in 1.0.3.
+
+- All browser tests also run in Firefox now.
+
 ## 1.0.3 (2026-12-26)
 
 - Two graders of the same student no longer overwrite each other without notice. The second one sees who changed the grade, and can save again to replace it.

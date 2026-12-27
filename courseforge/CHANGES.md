@@ -6,6 +6,12 @@
 -->
 # CourseForge change log
 
+## 1.1.0 (2026-12-27)
+
+First stable version. The code is the same as in 1.0.3.
+
+- All browser tests also run in Firefox now.
+
 ## 1.0.3 (2026-12-26)
 
 - One activity or question that could not be used no longer discards the whole answer of the AI provider. It is left out, and the studio names it. Small faults in the format of an answer, such as a line break in a text or a comma too many, are repaired.

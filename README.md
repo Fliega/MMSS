@@ -19,8 +19,6 @@ GradeFlow provides a workspace for grading assignments, and PulseBoard shows act
 Each plugin installs and works on its own, and none declares another as a dependency. When several are installed, they
 detect each other and exchange data through Moodle events.
 
-> **Status:** This is a beta release. Test it on a staging site before using it in production.
-
 ## Plugins
 
 | Plugin | Component | Purpose |
@@ -61,7 +59,7 @@ The images are drawn mockups with example data. They show the layout of the page
 | Moodle | 4.5 LTS to 5.3 LTS |
 | PHP | 8.1 or later, as required by the Moodle release |
 | Databases | PostgreSQL and MariaDB (tested) |
-| Release | CourseForge 1.0.3, GradeFlow 1.0.3, PulseBoard 1.0.4 (beta) |
+| Release | CourseForge, GradeFlow and PulseBoard 1.1.0 |
 | Dependencies | None. Optional: a text generation provider in the Moodle AI subsystem |
 
 Only the generation of blueprints in CourseForge and the feedback drafts in GradeFlow use AI. All other functions work
@@ -69,12 +67,12 @@ without a provider.
 
 ## Quality
 
-CourseForge 1.0.3, GradeFlow 1.0.3 and PulseBoard 1.0.4, 26 and 27 December 2026:
+Version 1.1.0 of all three plugins, 26 and 27 December 2026:
 
 | What | How much |
 | --- | --- |
 | Unit tests | 136 tests with 595 checks (54, 43 and 39 tests), on Moodle 5.3 with PostgreSQL and MariaDB, and on Moodle 4.5 with PostgreSQL |
-| Browser tests | 9 scenarios in Chrome on Moodle 5.3 |
+| Browser tests | 9 scenarios in Chrome and in Firefox on Moodle 5.3, in Chrome on Moodle 4.5 |
 | Size | 240 students with 220 submissions graded one after the other; a course with 300 students and 58,800 log entries; 146 courses in one board pack |
 | Figures | Grades compared with the gradebook, activity and mastery compared with separate database counts |
 | Local model | Three blueprints with `qwen2.5:7b`, 115 to 154 seconds each |
@@ -83,7 +81,8 @@ CourseForge 1.0.3, GradeFlow 1.0.3 and PulseBoard 1.0.4, 26 and 27 December 2026
 | Alone and together | Each plugin without the other two, and all three together |
 | Update | From 1.0.2, 1.0.2 and 1.0.3 with 420 grades, 540 scores, blueprints, notes and subscriptions: unchanged by the update |
 
-Not tested: paid AI services, larger models, other browsers than Chrome, screen readers and real phones. These figures do not
+The code is the same as in the versions 1.0.3 (CourseForge, GradeFlow) and 1.0.4 (PulseBoard), from which the figures of the
+trials come. Not tested: paid AI services, larger models, Safari, screen readers and real phones. These figures do not
 replace a trial on your own site. The [test plan](docs/TEST_PLAN.md) has all cases, the test data and the measured times.
 
 ## Installation

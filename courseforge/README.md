@@ -21,8 +21,6 @@ sections, activities, rubrics and questions.
 
 Administrators control cost and data through allowances per role, redaction of personal data and an audit ledger.
 
-> **Status:** This is a beta release. Test it on a staging site before using it in production.
-
 ## Features
 
 ### Blueprints
@@ -64,7 +62,7 @@ The images are drawn mockups with example data. They show the layout of the page
 | Moodle | 4.5 LTS to 5.3 LTS |
 | PHP | 8.1 or later, as required by the Moodle release |
 | Databases | PostgreSQL and MariaDB (tested) |
-| Release | 1.0.3 (beta) |
+| Release | 1.1.0 |
 | Dependencies | None. Optional: GradeFlow and PulseBoard |
 
 Generating blueprints requires a text generation provider in the Moodle AI subsystem. Without one, the other functions
