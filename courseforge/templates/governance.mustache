@@ -56,7 +56,7 @@
             {{#hasproviders}}<ol class="small ps-3 mb-0">{{#providers}}<li>{{name}} {{#local}}<span class="badge text-bg-success">{{#str}} onpremise, local_courseforge {{/str}}</span>{{/local}}</li>{{/providers}}</ol>
             <div class="small text-body-secondary mt-1">{{#str}} failoverorder, local_courseforge {{/str}}</div>{{/hasproviders}}
             {{^hasproviders}}<div class="text-danger small">{{#str}} noaiwarning, local_courseforge {{/str}}</div>{{/hasproviders}}
-            <a class="small" href="{{aisettingsurl}}">{{#str}} configureai, local_courseforge {{/str}}</a>
+            {{#aisettingsurl}}<a class="small" href="{{aisettingsurl}}">{{#str}} configureai, local_courseforge {{/str}}</a>{{/aisettingsurl}}
         </div></div></div>
         <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
             <div class="small text-body-secondary">{{#str}} kpi_forged, local_courseforge {{/str}}</div>
@@ -70,7 +70,7 @@
                 <li>{{#restrictedlocalonly}}<span class="text-success" aria-hidden="true">&#10003;</span>{{/restrictedlocalonly}}{{^restrictedlocalonly}}<span class="text-danger" aria-hidden="true">&#10007;</span>{{/restrictedlocalonly}} {{#str}} restrictedlocalonly, local_courseforge {{/str}}: {{#restrictedlocalonly}}{{#str}} on, local_courseforge {{/str}}{{/restrictedlocalonly}}{{^restrictedlocalonly}}{{#str}} off, local_courseforge {{/str}}{{/restrictedlocalonly}}</li>
                 <li>{{#localonly}}{{#str}} routinglocal, local_courseforge {{/str}}{{/localonly}}{{^localonly}}{{#str}} routingexternal, local_courseforge {{/str}}{{/localonly}}</li>
             </ul>
-            <a class="small" href="{{settingsurl}}">{{#str}} settings {{/str}}</a>
+            {{#settingsurl}}<a class="small" href="{{settingsurl}}">{{#str}} settings {{/str}}</a>{{/settingsurl}}
         </div></div></div>
     </div>
 
@@ -143,9 +143,9 @@
                             </tr></thead>
                             <tbody>
                             {{#ledger}}
-                                <tr {{#failed}}class="table-warning"{{/failed}}>
+                                <tr>
                                     <td>{{time}}</td><td>{{user}}</td><td>{{courseid}}</td>
-                                    <td>{{action}}<div class="text-body-secondary">{{component}}</div></td>
+                                    <td>{{action}} {{#failed}}<span class="badge text-bg-warning">{{#str}} error {{/str}}</span>{{/failed}}<div class="text-body-secondary">{{component}}</div></td>
                                     <td>{{model}}</td><td class="text-end">{{tokens}}</td><td class="text-end">{{cost}}</td>
                                     <td class="text-end">{{redacted}}</td><td><code>{{hash}}</code></td>
                                 </tr>

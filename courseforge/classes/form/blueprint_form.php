@@ -72,7 +72,8 @@ class blueprint_form extends \moodleform {
             get_string('instructions', 'local_courseforge'),
             ['rows' => 4, 'cols' => 60]
         );
-        $mform->setType('instructions', PARAM_TEXT);
+        // Cleaned when it is stored. PARAM_TEXT would cut everything after "n<30".
+        $mform->setType('instructions', PARAM_RAW);
         $mform->addHelpButton('instructions', 'instructions', 'local_courseforge');
 
         $models = [];

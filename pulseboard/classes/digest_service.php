@@ -176,66 +176,86 @@ final class digest_service {
             if ($sub->lastsent > $now - ($interval - 1) * DAYSECS) {
                 continue;
             }
-            $context = \context::instance_by_id((int)$sub->contextid, IGNORE_MISSING);
-            $user = \core_user::get_user((int)$sub->userid);
-            if (!$context || !$user || $user->deleted || $user->suspended) {
-                $DB->delete_records('local_pulseboard_digests', ['id' => $sub->id]);
-                continue;
-            }
-            if (!has_capability(self::capability($context), $context, $user)) {
-                continue;
-            }
-            // A role assignment can outlive the enrolment, so the user must still be able to open the course.
-            if (
-                $context->contextlevel == CONTEXT_COURSE
-                    && !can_access_course(get_course($context->instanceid), $user, '', true)
-            ) {
-                continue;
-            }
-            $body = self::compose($context, (int)$user->id);
-            $message = new \core\message\message();
-            $message->component = 'local_pulseboard';
-            $message->name = 'digest';
-            $message->userfrom = \core_user::get_noreply_user();
-            $message->userto = $user;
-            $message->subject = $body['subject'];
-            $message->fullmessage = $body['text'];
-            $message->fullmessageformat = FORMAT_PLAIN;
-            $message->fullmessagehtml = text_to_html(s($body['text']), false, false, true);
-            $message->smallmessage = $body['subject'];
-            $message->notification = 1;
-            $message->contexturl = $body['url']->out(false);
-            $message->contexturlname = get_string('pluginname', 'local_pulseboard');
-            $attachment = null;
-            if ($context->contextlevel == CONTEXT_COURSE) {
-                $message->courseid = $context->instanceid;
-            } else {
-                // Faculty and site digests carry the board pack, for the weekly board or dean's meeting.
-                $categoryid = $context->contextlevel == CONTEXT_COURSECAT ? (int)$context->instanceid : 0;
-                $attachment = get_file_storage()->create_file_from_string([
-                    'contextid' => \context_user::instance($user->id)->id, 'component' => 'local_pulseboard',
-                    'filearea' => 'boardpack', 'itemid' => (int)$sub->id, 'filepath' => '/',
-                    'filename' => 'boardpack-' . date('Y-m-d', $now) . '.pdf',
-                ], boardpack::pdf($categoryid));
-                $message->attachment = $attachment;
-                $message->attachname = $attachment->get_filename();
-            }
-            $ok = message_send($message);
-            if ($attachment) {
-                get_file_storage()->delete_area_files(
-                    $attachment->get_contextid(),
-                    'local_pulseboard',
-                    'boardpack',
-                    (int)$sub->id
-                );
-            }
-            if ($ok) {
-                $DB->set_field('local_pulseboard_digests', 'lastsent', $now, ['id' => $sub->id]);
-                digest_sent::fire($context, null, [], (int)$user->id);
-                $sent++;
+            try {
+                $sent += self::send_one($sub, $now) ? 1 : 0;
+            } catch (\Throwable $e) {
+                // One digest that cannot be built must not hold back all others.
+                mtrace('Digest ' . $sub->id . ' failed: ' . $e->getMessage());
             }
         }
         $rs->close();
         return $sent;
+    }
+
+    /**
+     * Send one digest.
+     *
+     * @param \stdClass $sub Subscription.
+     * @param int $now
+     * @return bool Whether it was sent.
+     */
+    private static function send_one(\stdClass $sub, int $now): bool {
+        global $DB;
+        $context = \context::instance_by_id((int)$sub->contextid, IGNORE_MISSING);
+        $user = \core_user::get_user((int)$sub->userid);
+        if (!$context || !$user || $user->deleted || $user->suspended) {
+            $DB->delete_records('local_pulseboard_digests', ['id' => $sub->id]);
+            return false;
+        }
+        if (!has_capability(self::capability($context), $context, $user)) {
+            return false;
+        }
+        // A role assignment can outlive the enrolment, so the user must still be able to open the course.
+        if (
+            $context->contextlevel == CONTEXT_COURSE
+                && !can_access_course(get_course($context->instanceid), $user, '', true)
+        ) {
+            return false;
+        }
+        $body = self::compose($context, (int)$user->id);
+        $message = new \core\message\message();
+        $message->component = 'local_pulseboard';
+        $message->name = 'digest';
+        $message->userfrom = \core_user::get_noreply_user();
+        $message->userto = $user;
+        $message->subject = $body['subject'];
+        $message->fullmessage = $body['text'];
+        $message->fullmessageformat = FORMAT_PLAIN;
+        $message->fullmessagehtml = text_to_html(s($body['text']), false, false, true);
+        $message->smallmessage = $body['subject'];
+        $message->notification = 1;
+        $message->contexturl = $body['url']->out(false);
+        $message->contexturlname = get_string('pluginname', 'local_pulseboard');
+        $attachment = null;
+        if ($context->contextlevel == CONTEXT_COURSE) {
+            $message->courseid = $context->instanceid;
+        } else {
+            // Faculty and site digests carry the board pack, for the weekly board or dean's meeting.
+            $categoryid = $context->contextlevel == CONTEXT_COURSECAT ? (int)$context->instanceid : 0;
+            // Left over when sending failed the last time.
+            $usercontextid = \context_user::instance($user->id)->id;
+            get_file_storage()->delete_area_files($usercontextid, 'local_pulseboard', 'boardpack', (int)$sub->id);
+            $attachment = get_file_storage()->create_file_from_string([
+                'contextid' => $usercontextid, 'component' => 'local_pulseboard',
+                'filearea' => 'boardpack', 'itemid' => (int)$sub->id, 'filepath' => '/',
+                'filename' => 'boardpack-' . date('Y-m-d', $now) . '.pdf',
+            ], boardpack::pdf($categoryid));
+            $message->attachment = $attachment;
+            $message->attachname = $attachment->get_filename();
+        }
+        $ok = message_send($message);
+        if ($attachment) {
+            get_file_storage()->delete_area_files(
+                $attachment->get_contextid(),
+                'local_pulseboard',
+                'boardpack',
+                (int)$sub->id
+            );
+        }
+        if ($ok) {
+            $DB->set_field('local_pulseboard_digests', 'lastsent', $now, ['id' => $sub->id]);
+            digest_sent::fire($context, null, [], (int)$user->id);
+        }
+        return (bool)$ok;
     }
 }

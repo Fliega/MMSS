@@ -39,6 +39,9 @@ require_once($CFG->libdir . '/csvlib.class.php');
  * @package    local_pulseboard
  */
 final class boardpack {
+    /** @var string Letters that the usual font for PDF files does not have. */
+    private const OTHER_SCRIPTS = '/[\p{Arabic}\p{Thaana}\p{Gujarati}\p{Oriya}\p{Tamil}\p{Sinhala}\p{Thai}\p{Ethiopic}]/u';
+
     /**
      * Neutralise spreadsheet formulas in a CSV cell.
      *
@@ -96,6 +99,35 @@ final class boardpack {
     }
 
     /**
+     * Font that has the letters of a text: the one of the site, or one that comes with Moodle.
+     *
+     * @param \pdf $pdf
+     * @param string $text
+     * @return string
+     */
+    private static function font(\pdf $pdf, string $text): string {
+        global $CFG;
+        if (!empty($CFG->pdfexportfont)) {
+            return (string)array_key_first($pdf->get_export_fontlist());
+        }
+        return preg_match(self::OTHER_SCRIPTS, $text) ? 'freeserif' : 'freesans';
+    }
+
+    /**
+     * Shows a box for emojis and for Chinese, Japanese and Korean characters on a site without an own font for PDF
+     * files. The fonts of Moodle do not have them.
+     *
+     * @param string $text
+     * @return string
+     */
+    private static function printable(string $text): string {
+        global $CFG;
+        $missing = empty($CFG->pdfexportfont)
+            ? '\x{3040}-\x{30FF}\x{3400}-\x{9FFF}\x{AC00}-\x{D7A3}\x{E000}-\x{F8FF}' : '';
+        return preg_replace("/[{$missing}\\x{10000}-\\x{10FFFF}]/u", "\u{25A1}", $text) ?? $text;
+    }
+
+    /**
      * Build the PDF.
      *
      * @param int $categoryid
@@ -103,17 +135,19 @@ final class boardpack {
      */
     public static function pdf(int $categoryid): string {
         $r = dashboard::rollup($categoryid);
-        $title = self::title($categoryid);
+        $title = self::printable(self::title($categoryid));
         $pdf = new \pdf('P', 'mm', 'A4', true, 'UTF-8');
         $pdf->SetTitle($title);
         $pdf->SetCreator(get_string('pluginname', 'local_pulseboard'));
         $pdf->setPrintHeader(false);
         $pdf->setPrintFooter(true);
         $pdf->SetMargins(15, 15, 15);
+        $font = self::font($pdf, $title . implode(' ', array_column($r['courses'], 'name')));
+        $pdf->setFooterFont([$font, '', 8]);
         $pdf->AddPage();
-        $pdf->SetFont('helvetica', 'B', 16);
+        $pdf->SetFont($font, 'B', 16);
         $pdf->Write(0, $title, '', false, 'L', true);
-        $pdf->SetFont('helvetica', '', 9);
+        $pdf->SetFont($font, '', 9);
         $pdf->Write(0, userdate(time(), get_string('strftimedatetime', 'core_langconfig')), '', false, 'L', true);
         $pdf->Ln(4);
 
@@ -146,7 +180,8 @@ final class boardpack {
         }
         $html .= '</tr></thead>';
         foreach ($r['courses'] as $c) {
-            $html .= '<tr><td width="40%">' . s($c['name']) . '</td><td width="15%" align="right">' . $c['students']
+            $name = s(self::printable($c['name']));
+            $html .= '<tr><td width="40%">' . $name . '</td><td width="15%" align="right">' . $c['students']
                 . '</td><td width="15%" align="right">' . s($c['activepct']) . '</td><td width="15%" align="right">' . $c['high']
                 . '</td><td width="15%" align="right">' . s($c['mastery']) . '</td></tr>';
         }

@@ -62,10 +62,15 @@ The images are drawn mockups with example data. They show the layout of the page
 | Moodle | 4.5 LTS to 5.3 LTS |
 | PHP | 8.1 or later, as required by the Moodle release |
 | Databases | PostgreSQL and MariaDB (tested) |
-| Release | 1.0.1 (beta) |
+| Release | 1.0.3 (beta) |
 | Dependencies | `mod_assign`. Optional: CourseForge and PulseBoard |
 
 Feedback drafts require a text generation provider in the Moodle AI subsystem.
+
+## Quality
+
+Number and size of the tests, and what was not tested: see [Quality](../README.md#quality) in the README of the suite and its
+[test plan](../docs/TEST_PLAN.md).
 
 ## Installation
 
@@ -123,8 +128,8 @@ The workspace uses AJAX functions that require a logged-in session. No external 
 | Function | Parameters | Returns |
 | --- | --- | --- |
 | `local_gradeflow_get_manifest` | `cmid` | students in grading order with `submitted` and `graded` flags, totals |
-| `local_gradeflow_get_submission` | `cmid`, `userid` | status, files (`name`, `url`, `mimetype`, `ispdf`), online text, current grade, rubric state, notes |
-| `local_gradeflow_save_grade` | `cmid`, `userid`, `grade`, `levels`, `feedback` | saved grade, `gradedcount`, `total` |
+| `local_gradeflow_get_submission` | `cmid`, `userid` | status, files (`name`, `url`, `mimetype`, `ispdf`), online text, current grade with `gradetime`, rubric state, notes |
+| `local_gradeflow_save_grade` | `cmid`, `userid`, `grade`, `levels`, `feedback`, `gradetime` | saved grade, `gradetime`, `gradedcount`, `total` |
 | `local_gradeflow_list_comments` | `cmid`, `query` | snippets with scope and usage |
 | `local_gradeflow_save_comment` | `cmid`, `text`, `scope`, `hint`, `id` | the snippet |
 | `local_gradeflow_use_comment` | `cmid`, `id` | `counted` |
@@ -161,8 +166,9 @@ The event data is described in [UPGRADING.md](../UPGRADING.md).
   addition.
 - DOCX and other office files are offered as downloads and are not converted on the server.
 - Saving waits for the server. Unsaved work is protected by drafts in the browser.
-- Rubrics and point grades are supported. Assignments with a marking guide or a scale should be graded in the standard
-  grader.
+- Rubrics and point grades are supported. For assignments with a marking guide, a scale or several markers, the workspace
+  links to the standard grading page.
+- A grade for the work of a team is saved for the one student who is open, not for the whole team.
 
 ## Roadmap
 

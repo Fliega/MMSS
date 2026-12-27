@@ -15,7 +15,8 @@ agreed first. Security problems are reported privately, see [SECURITY.md](SECURI
 3. Follow the [Moodle coding style](https://moodledev.io/general/development/policies/codingstyle).
 4. Add or update PHPUnit or Behat tests for the changed behaviour.
 5. Update the `CHANGES.md` of the plugin, and `UPGRADING.md` for changes to an API or the database.
-6. Open a pull request against `main`. Describe what it changes and how it was tested.
+6. Go through the cases of the [test plan](docs/TEST_PLAN.md) that belong to the change, and add a case for a new one.
+7. Open a pull request against `main`. Describe what it changes and how it was tested.
 
 Continuous integration runs [moodle-plugin-ci](https://moodlehq.github.io/moodle-plugin-ci/) on every pull request. All
 required checks have to pass before a change is merged. The maintainer merges pull requests as squash commits.

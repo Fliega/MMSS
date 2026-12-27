@@ -176,6 +176,7 @@ final class mastery_service {
     public static function rebuild_course(int $courseid): int {
         global $DB;
         $rows = 0;
+        $start = time();
         // Latest finished attempt per student and quiz.
         $attempts = $DB->get_fieldset_sql("SELECT MAX(qa.id)
                                              FROM {quiz_attempts} qa
@@ -187,6 +188,8 @@ final class mastery_service {
         }
         $rows += self::rebuild_rubrics($courseid);
         $rows += self::rebuild_activities($courseid);
+        // What was not found again has no source any more: a deleted attempt, a removed tag or a withdrawn grade.
+        $DB->delete_records_select('local_pulseboard_mastery', 'courseid = ? AND timemodified < ?', [$courseid, $start]);
         if ($rows) {
             mastery_updated::fire(\context_course::instance($courseid), null, ['source' => 'all', 'rows' => $rows]);
         }
@@ -202,7 +205,7 @@ final class mastery_service {
      */
     private static function rebuild_rubrics(int $courseid): int {
         global $DB;
-        $sql = "SELECT f.id, cm.id AS cmid, g.userid, f.criterionid, c.description, l.score,
+        $sql = "SELECT f.id, cm.id AS cmid, g.userid, g.attemptnumber, f.criterionid, c.description, l.score,
                        (SELECT MAX(l2.score) FROM {gradingform_rubric_levels} l2 WHERE l2.criterionid = c.id) AS maxscore
                   FROM {course_modules} cm
                   JOIN {modules} m ON m.id = cm.module AND m.name = 'assign'
@@ -216,12 +219,20 @@ final class mastery_service {
                   JOIN {gradingform_rubric_fillings} f ON f.instanceid = gi.id
                   JOIN {gradingform_rubric_criteria} c ON c.id = f.criterionid
                   JOIN {gradingform_rubric_levels} l ON l.id = f.levelid
-                 WHERE cm.course = :courseid";
+                 WHERE cm.course = :courseid
+              ORDER BY g.attemptnumber, f.id";
         $rs = $DB->get_recordset_sql($sql, ['modlevel' => CONTEXT_MODULE, 'courseid' => $courseid,
             'active' => \gradingform_instance::INSTANCE_STATUS_ACTIVE]);
         $grouped = [];
+        $attempts = [];
         foreach ($rs as $r) {
-            $grouped[$r->cmid . '-' . $r->userid][] = ['criterionid' => (int)$r->criterionid, 'score' => (float)$r->score,
+            $key = $r->cmid . '-' . $r->userid;
+            if (($attempts[$key] ?? null) !== (int)$r->attemptnumber) {
+                // Only the latest graded attempt counts.
+                $attempts[$key] = (int)$r->attemptnumber;
+                $grouped[$key] = [];
+            }
+            $grouped[$key][] = ['criterionid' => (int)$r->criterionid, 'score' => (float)$r->score,
                 'maxscore' => (float)$r->maxscore, 'bloom' => bloom::from_text((string)$r->description) ?? ''];
         }
         $rs->close();

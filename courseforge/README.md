@@ -64,11 +64,16 @@ The images are drawn mockups with example data. They show the layout of the page
 | Moodle | 4.5 LTS to 5.3 LTS |
 | PHP | 8.1 or later, as required by the Moodle release |
 | Databases | PostgreSQL and MariaDB (tested) |
-| Release | 1.0.1 (beta) |
+| Release | 1.0.3 (beta) |
 | Dependencies | None. Optional: GradeFlow and PulseBoard |
 
 Generating blueprints requires a text generation provider in the Moodle AI subsystem. Without one, the other functions
 work, and the studio shows what is missing.
+
+## Quality
+
+Number and size of the tests, and what was not tested: see [Quality](../README.md#quality) in the README of the suite and its
+[test plan](../docs/TEST_PLAN.md).
 
 ## Installation
 
@@ -131,8 +136,9 @@ The studio uses AJAX functions that require a logged-in session. No external ser
 
 - The AI provider receives the text of the source documents and the instructions of the author. Before each call, e-mail
   addresses, phone numbers, IBANs, Swiss AHV numbers, matriculation numbers and names of course participants are removed.
-- Redaction is a safeguard, not a guarantee. Free text can contain personal data that the patterns do not recognise. In
-  courses with more than 5,000 participants, only the names of 5,000 are checked.
+- Redaction is a safeguard, not a guarantee. The names of people who do not take part in the course stay in the text, and a
+  long number without spaces, such as 299792458, is taken for a phone number. Free text can contain personal data that the
+  patterns do not recognise. In courses with more than 5,000 participants, only the names of 5,000 are checked.
 - Blueprints, source documents and templates are stored with their author, and the audit ledger contains the user of each
   call. The Privacy API exports and deletes this data. After a deletion, the hashes of the ledger are calculated again.
 - Writing a blueprint into a course also requires the Moodle capabilities for the created items.

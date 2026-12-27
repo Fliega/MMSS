@@ -48,6 +48,10 @@ $observers = [
         'callback' => [\local_pulseboard\observer::class, 'course_module_deleted'],
     ],
     [
+        'eventname' => '\core\event\course_reset_ended',
+        'callback' => [\local_pulseboard\observer::class, 'course_reset'],
+    ],
+    [
         'eventname' => '\core\event\user_deleted',
         'callback' => [\local_pulseboard\observer::class, 'user_deleted'],
     ],

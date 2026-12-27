@@ -41,6 +41,9 @@ use local_gradeflow\event\feedback_drafted;
  * @package    local_gradeflow
  */
 final class ai_feedback_drafter {
+    /** @var int Seconds one draft may take. The AI subsystem has no limit of its own. */
+    public const TIMELIMIT = 300;
+
     /**
      * Whether drafting can be offered.
      *
@@ -76,13 +79,14 @@ final class ai_feedback_drafter {
         string $tone,
         \stdClass $student
     ): string {
-        $lines = [
+        $task = [
             'Write feedback to a student on an assignment, addressed as "you". Use only the evidence below; do not add '
                 . 'criteria, grades or facts that are not listed. Start with strengths, then the most important '
                 . 'improvements as concrete next steps. No greeting, no sign-off, plain text, at most 180 words.',
             'Tone: ' . ['warm' => 'warm and encouraging', 'neutral' => 'neutral and factual',
                 'concise' => 'short and direct'][$tone] . '.',
         ];
+        $lines = [];
         foreach ($criteria as $c) {
             $chosen = null;
             foreach ($c['levels'] as $l) {
@@ -106,14 +110,21 @@ final class ai_feedback_drafter {
         if (trim($notes) !== '') {
             $lines[] = 'Grader notes: ' . trim($notes);
         }
-        $prompt = implode("\n", $lines);
+        $evidence = fix_utf8(implode("\n", $lines));
         // Graders sometimes type the name into notes; remove it.
         foreach ([fullname($student), $student->firstname, $student->lastname, $student->email] as $identity) {
-            if (\core_text::strlen(trim((string)$identity)) > 2) {
-                $prompt = str_ireplace(trim($identity), 'the student', $prompt);
+            $identity = trim((string)$identity);
+            if (\core_text::strlen($identity) > 1) {
+                // Whole words only, with an "s" behind: "Ann" must not change "planning". Scripts without spaces have no words.
+                $flags = \core_text::strlen($identity) > 2 ? 'iu' : 'u';
+                $pattern = preg_quote($identity, '~');
+                if (preg_match('~^[\p{Latin}\p{Greek}\p{Cyrillic}]~u', $identity)) {
+                    $pattern = '(?<![\p{L}\p{N}])' . $pattern . '(?=s?(?![\p{L}\p{N}]))';
+                }
+                $evidence = preg_replace('~' . $pattern . '~' . $flags, 'the student', $evidence) ?? $evidence;
             }
         }
-        return $prompt;
+        return implode("\n", $task) . "\n" . $evidence;
     }
 
     /**
@@ -156,12 +167,18 @@ final class ai_feedback_drafter {
             $action = new generate_text(contextid: (int)$assignment->context->id, userid: (int)$USER->id, prompttext: $prompt);
             $response = null;
             $error = get_string('serverconnection', 'error');
+            $client = \core\di::get(\core\http_client::class);
+            $options = ['timeout' => self::TIMELIMIT, 'connect_timeout' => 10] + $client->getConfig();
+            \core\di::set(\core\http_client::class, new \core\http_client($options));
+            \core_php_time_limit::raise(self::TIMELIMIT + 60);
             try {
                 $response = \core\di::get(manager::class)->process_action($action);
                 $error = (string)$response->get_errormessage();
             } catch (\Throwable $e) {
                 // Providers throw when the server cannot be reached. The message holds its address, so it is not shown.
                 debugging('GradeFlow AI request failed: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            } finally {
+                \core\di::set(\core\http_client::class, $client);
             }
             if (!$response || !$response->get_success()) {
                 throw new \moodle_exception('error:aifailed', 'local_gradeflow', '', s($error));

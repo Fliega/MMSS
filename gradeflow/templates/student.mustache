@@ -29,7 +29,7 @@
         "hasfiles": true,
         "files": [{"index": 0, "name": "essay.pdf", "url": "#", "ispdf": true, "isimage": false, "size": "1.2 MB", "active": true}],
         "viewerpdf": "#", "viewerimage": null, "onlinetext": "", "empty": false,
-        "hasrubric": true,
+        "hasrubric": true, "hasgrade": false,
         "criteria": [{"id": 1, "index": 0, "description": "Argumentation", "bloom": "evaluate", "maxscore": 4,
                       "levels": [{"id": 11, "key": 1, "definition": "Weak", "score": 1, "selected": false},
                                  {"id": 12, "key": 2, "definition": "Strong", "score": 4, "selected": true}]}],
@@ -95,14 +95,14 @@
                 <p class="small text-body-secondary mb-0" data-region="lgf-total" aria-live="polite"></p>
             </div>
             {{/hasrubric}}
-            {{^hasrubric}}
+            {{#hasgrade}}
             <div class="mb-3">
                 <label class="form-label" for="lgf-grade">{{#str}} gradeoutof, local_gradeflow, {{maxgrade}} {{/str}}</label>
                 <input class="form-control lgf-num" type="text" inputmode="decimal" id="lgf-grade" name="grade" value="{{grade}}"
                        aria-describedby="lgf-grade-error">
                 <div class="invalid-feedback" id="lgf-grade-error">{{#str}} error:graderange, local_gradeflow, {{maxgrade}} {{/str}}</div>
             </div>
-            {{/hasrubric}}
+            {{/hasgrade}}
 
             <div class="mb-2">
                 <div class="d-flex align-items-center gap-2 mb-1">

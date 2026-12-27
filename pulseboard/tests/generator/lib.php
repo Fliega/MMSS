@@ -40,12 +40,14 @@ class local_pulseboard_generator extends component_generator_base {
         $dg = \testing_util::get_data_generator();
         $names = [['Lena', 'Müller'], ['Jonas', 'Weber'], ['Aylin', 'Yilmaz'], ['James', 'Carter'], ['Sofia', 'Rossi'],
             ['Tobias', 'Schneider'], ['Emma', 'Fischer']];
-        $c = $dg->create_course($course + ['fullname' => 'Advanced Networking']);
+        // Everybody has been in the course for a while, else missing activity says nothing.
+        $since = time() - 60 * DAYSECS;
+        $c = $dg->create_course($course + ['fullname' => 'Advanced Networking', 'startdate' => $since]);
         $teacher = $dg->create_and_enrol($c, 'editingteacher', ['firstname' => 'Petra', 'lastname' => 'Keller']);
         $list = [];
         for ($i = 0; $i < $students; $i++) {
             [$first, $last] = $names[$i % count($names)];
-            $list[] = $dg->create_and_enrol($c, 'student', ['firstname' => $first, 'lastname' => $last]);
+            $list[] = $dg->create_and_enrol($c, 'student', ['firstname' => $first, 'lastname' => $last], 'manual', $since);
         }
         return (object)['course' => $c, 'teacher' => $teacher, 'students' => $list];
     }

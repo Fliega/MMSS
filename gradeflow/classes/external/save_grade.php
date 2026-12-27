@@ -48,6 +48,12 @@ class save_grade extends external_api {
             'grade' => new external_value(PARAM_RAW, 'Direct grade, empty when a rubric is used', VALUE_DEFAULT, ''),
             'levels' => new external_value(PARAM_RAW, 'JSON object criterionid => levelid', VALUE_DEFAULT, '{}'),
             'feedback' => new external_value(PARAM_RAW, 'Feedback as plain text', VALUE_DEFAULT, ''),
+            'gradetime' => new external_value(
+                PARAM_INT,
+                'Value of get_submission. Saving stops when somebody else saved since then. -1 saves in any case',
+                VALUE_DEFAULT,
+                -1
+            ),
         ]);
     }
 
@@ -59,11 +65,19 @@ class save_grade extends external_api {
      * @param string $grade Direct grade
      * @param string $levels Rubric selection
      * @param string $feedback Feedback
+     * @param int $gradetime When the grade was last saved, as the grader knows it
      * @return array
      */
-    public static function execute(int $cmid, int $userid, string $grade, string $levels, string $feedback): array {
+    public static function execute(
+        int $cmid,
+        int $userid,
+        string $grade,
+        string $levels,
+        string $feedback,
+        int $gradetime = -1
+    ): array {
         $params = self::validate_parameters(self::execute_parameters(), ['cmid' => $cmid, 'userid' => $userid,
-            'grade' => $grade, 'levels' => $levels, 'feedback' => $feedback]);
+            'grade' => $grade, 'levels' => $levels, 'feedback' => $feedback, 'gradetime' => $gradetime]);
         $assignment = new \local_gradeflow\assignment($params['cmid']);
         self::validate_context($assignment->context);
         $assignment->require_grader();
@@ -81,10 +95,17 @@ class save_grade extends external_api {
             throw new \invalid_parameter_exception('grade must be a number');
         }
         $grade = $grade === '' ? null : (float)$grade;
-        $result = \local_gradeflow\grading_service::save($assignment, $params['userid'], $grade, $levels, $params['feedback']);
+        $result = \local_gradeflow\grading_service::save(
+            $assignment,
+            $params['userid'],
+            $grade,
+            $levels,
+            $params['feedback'],
+            $params['gradetime'] >= 0 ? $params['gradetime'] : null
+        );
         $manifest = $assignment->manifest();
-        return ['grade' => $result['grade'], 'graded' => $result['graded'], 'gradedcount' => $manifest['graded'],
-            'total' => $manifest['total']];
+        return ['grade' => $result['grade'], 'graded' => $result['graded'], 'gradetime' => $result['gradetime'],
+            'gradedcount' => $manifest['graded'], 'total' => $manifest['total']];
     }
 
     /**
@@ -96,6 +117,7 @@ class save_grade extends external_api {
         return new external_single_structure([
             'grade' => new external_value(PARAM_FLOAT, 'Saved grade', VALUE_DEFAULT, null, NULL_ALLOWED),
             'graded' => new external_value(PARAM_BOOL, 'Whether a grade is now set'),
+            'gradetime' => new external_value(PARAM_INT, 'When grade and feedback were saved'),
             'gradedcount' => new external_value(PARAM_INT, 'Graded participants'),
             'total' => new external_value(PARAM_INT, 'Participants'),
         ]);

@@ -90,6 +90,7 @@ class get_submission extends external_api {
             'onlinetext' => new external_value(PARAM_RAW, 'Formatted online text'),
             'grade' => new external_value(PARAM_FLOAT, 'Current grade', VALUE_DEFAULT, null, NULL_ALLOWED),
             'feedback' => new external_value(PARAM_RAW, 'Current feedback as text'),
+            'gradetime' => new external_value(PARAM_INT, 'When grade or feedback were last saved, 0 for never'),
             'criteria' => new external_multiple_structure(new external_single_structure([
                 'id' => new external_value(PARAM_INT, 'Criterion id'),
                 'description' => new external_value(PARAM_RAW, 'Formatted description'),

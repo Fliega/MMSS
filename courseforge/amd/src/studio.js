@@ -160,6 +160,14 @@ const canvasAction = async(methodname, args, donestring) => {
         const response = await call(methodname, args);
         await renderCanvas(response.canvas);
         addToast(await getString(donestring, 'local_courseforge'));
+        if (response.dropped && response.dropped.length) {
+            const message = await getString('partsdropped', 'local_courseforge');
+            await Notification.addNotification({
+                message: escapeHtml(message) + '<ul>' + response.dropped.map((d) => '<li>' + escapeHtml(d) + '</li>').join('')
+                    + '</ul>',
+                type: 'warning',
+            });
+        }
         return true;
     } catch (error) {
         Notification.exception(error);
@@ -179,6 +187,20 @@ const save = () => canvasAction('local_courseforge_save_blueprint', {
     blueprintid: parseInt(root.dataset.blueprintid, 10),
     document: JSON.stringify(doc),
 }, 'saved');
+
+/**
+ * Change the document and save it. When it cannot be saved, the document stays as the page shows it.
+ *
+ * @param {Function} change
+ * @returns {Promise}
+ */
+const changeAndSave = async(change) => {
+    const before = JSON.stringify(doc);
+    change();
+    if (!(await save())) {
+        doc = JSON.parse(before);
+    }
+};
 
 /**
  * Ask for acceptance of the AI policy when needed.
@@ -231,18 +253,24 @@ const selectTab = (tab) => {
  * Follow a queued forge until it is done, then reload.
  */
 const pollQueued = () => {
+    let failures = 0;
     const timer = setInterval(async() => {
         try {
             const response = await call('local_courseforge_get_blueprint_status', {
                 blueprintid: parseInt(root.dataset.blueprintid, 10),
             });
+            failures = 0;
             if (response.status !== 'queued') {
                 clearInterval(timer);
                 window.location.reload();
             }
         } catch (error) {
-            clearInterval(timer);
-            Notification.exception(error);
+            // One lost request is no reason to stop waiting.
+            failures++;
+            if (failures >= 5) {
+                clearInterval(timer);
+                Notification.exception(error);
+            }
         }
     }, 5000);
 };
@@ -292,6 +320,10 @@ const onClick = async(e) => {
             if (!(await ensurePolicy())) {
                 return;
             }
+            // The answer brings a new canvas, so changes that are not saved yet would be lost.
+            if (dirty && !(await save())) {
+                return;
+            }
             const parts = button.dataset.path.split('.');
             await canvasAction('local_courseforge_regenerate_item', {
                 blueprintid,
@@ -307,8 +339,9 @@ const onClick = async(e) => {
             if (!Array.isArray(list) || target < 0 || target >= list.length) {
                 return;
             }
-            [list[index], list[target]] = [list[target], list[index]];
-            await save();
+            await changeAndSave(() => {
+                [list[index], list[target]] = [list[target], list[index]];
+            });
             break;
         }
         case 'lcf-remove': {
@@ -323,8 +356,7 @@ const onClick = async(e) => {
                 return;
             }
             const [list, index] = resolve(button.dataset.path);
-            list.splice(index, 1);
-            await save();
+            await changeAndSave(() => list.splice(index, 1));
             break;
         }
         case 'lcf-forge': {
@@ -342,10 +374,12 @@ const onClick = async(e) => {
                 return;
             }
             const pending = new Pending('local_courseforge/forge');
+            let queued = false;
             setBusy(true);
             try {
                 const response = await call('local_courseforge_forge_blueprint', {blueprintid});
-                if (response.queued) {
+                queued = response.queued;
+                if (queued) {
                     addToast(await getString('forgequeued', 'local_courseforge'));
                     pollQueued();
                 } else {
@@ -355,7 +389,8 @@ const onClick = async(e) => {
             } catch (error) {
                 Notification.exception(error);
             } finally {
-                setBusy(false);
+                // A queued blueprint can no longer be edited. The page loads again when it is done.
+                setBusy(queued);
                 pending.resolve();
             }
             break;

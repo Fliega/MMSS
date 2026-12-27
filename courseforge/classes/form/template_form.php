@@ -63,7 +63,8 @@ class template_form extends \moodleform {
             get_string('systemprompt', 'local_courseforge'),
             ['rows' => 8, 'cols' => 70]
         );
-        $mform->setType('systemprompt', PARAM_TEXT);
+        // Only sent to the provider and shown in this field. PARAM_TEXT would cut everything after "n<30".
+        $mform->setType('systemprompt', PARAM_RAW);
         $mform->addRule('systemprompt', null, 'required', null, 'client');
         $mform->addHelpButton('systemprompt', 'systemprompt', 'local_courseforge');
         $visibility = ['private' => get_string('visibility_private', 'local_courseforge')];

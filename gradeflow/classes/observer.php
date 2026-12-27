@@ -68,6 +68,24 @@ final class observer {
     }
 
     /**
+     * Remove the notes of a course whose submissions were deleted by a reset.
+     *
+     * @param \core\event\course_reset_ended $event
+     */
+    public static function course_reset(\core\event\course_reset_ended $event): void {
+        global $DB;
+        if (empty($event->other['reset_options']['reset_assign_submissions'])) {
+            return;
+        }
+        $DB->delete_records_select(
+            'local_gradeflow_annotations',
+            "cmid IN (SELECT cm.id FROM {course_modules} cm JOIN {modules} m ON m.id = cm.module
+                       WHERE m.name = 'assign' AND cm.course = ?)",
+            [$event->courseid]
+        );
+    }
+
+    /**
      * Remove the data of a deleted user. Shared snippets stay and lose their author.
      *
      * @param \core\event\user_deleted $event

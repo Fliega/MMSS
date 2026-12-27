@@ -87,10 +87,15 @@ final class quota_manager {
                 }
                 continue;
             }
+            $amount = unformat_float($cap, true);
+            if ($amount === false) {
+                // A typing error must not switch AI off for the role: the stored allowance stays.
+                continue;
+            }
             $record = (object)[
                 'roleid' => $roleid,
-                'dailycostcap' => max(0, round(unformat_float($cap), 2)),
-                'dailyitemcap' => max(0, (int)($itemcaps[$roleid] ?? 0)),
+                'dailycostcap' => min(9999999, max(0, round($amount, 2))),
+                'dailyitemcap' => min(9999999, max(0, (int)($itemcaps[$roleid] ?? 0))),
                 'allowexternalai' => empty($external[$roleid]) ? 0 : 1,
                 'timemodified' => time(),
             ];

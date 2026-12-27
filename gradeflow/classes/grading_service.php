@@ -43,39 +43,101 @@ final class grading_service {
      * @param float|null $grade Direct grade, used when no rubric is active.
      * @param array $levels criterionid => levelid for rubric grading.
      * @param string $feedback Plain text feedback, stored as HTML in the feedback comments plugin.
-     * @return array{grade: float|null, graded: bool}
+     * @param int|null $gradetime Time of the last change the grader knows of, null to save in any case.
+     * @return array{grade: float|null, graded: bool, gradetime: int}
      */
-    public static function save(assignment $assignment, int $userid, ?float $grade, array $levels, string $feedback): array {
-        global $DB;
+    public static function save(
+        assignment $assignment,
+        int $userid,
+        ?float $grade,
+        array $levels,
+        string $feedback,
+        ?int $gradetime = null
+    ): array {
         $assignment->require_grader();
+        // Two graders of the same learner go one after the other, so the second hears about the first.
+        $lock = \core\lock\lock_config::get_lock_factory('local_gradeflow')
+            ->get_lock('grade_' . $assignment->cm->id . '_' . $userid, 10);
+        if (!$lock) {
+            throw new \moodle_exception('error:busy', 'local_gradeflow');
+        }
+        try {
+            return self::save_locked($assignment, $userid, $grade, $levels, $feedback, $gradetime);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * Save a grade. The caller holds the lock.
+     *
+     * @param assignment $assignment
+     * @param int $userid
+     * @param float|null $grade
+     * @param array $levels
+     * @param string $feedback
+     * @param int|null $gradetime
+     * @return array{grade: float|null, graded: bool, gradetime: int}
+     */
+    private static function save_locked(
+        assignment $assignment,
+        int $userid,
+        ?float $grade,
+        array $levels,
+        string $feedback,
+        ?int $gradetime
+    ): array {
+        global $DB;
+        if ($reason = $assignment->unsupported()) {
+            throw new \moodle_exception($reason, 'local_gradeflow');
+        }
         $data = (object)[
             'attemptnumber' => -1,
             'addattempt' => 0,
             'applytoall' => 0,
         ];
         $previous = $assignment->assign->get_user_grade($userid, false);
+        $comment = $previous ? $DB->get_record('assignfeedback_comments', ['grade' => $previous->id]) : null;
+        if ($gradetime !== null && assignment::grade_time($previous, $comment) !== $gradetime) {
+            $other = \core_user::get_user((int)($previous->grader ?? 0));
+            throw new \moodle_exception('error:gradechanged', 'local_gradeflow', '', (object)[
+                'grade' => $previous && $previous->grade >= 0 ? format_float((float)$previous->grade, 2) : '-',
+                'grader' => $other ? fullname($other) : '?',
+            ]);
+        }
         $rubric = $assignment->rubric();
         $scores = [];
+        $same = true;
         if ($rubric) {
             $remarks = $previous ? self::remarks($rubric, (int)$previous->id) : [];
             $criteria = [];
-            foreach ($assignment->rubric_state($rubric, 0) as $criterion) {
+            foreach ($assignment->rubric_state($rubric, $previous ? (int)$previous->id : 0) as $criterion) {
                 $levelid = (int)($levels[$criterion['id']] ?? 0);
                 $level = array_values(array_filter($criterion['levels'], fn($l) => $l['id'] === $levelid))[0] ?? null;
                 if (!$level) {
                     throw new \moodle_exception('error:rubricincomplete', 'local_gradeflow');
                 }
+                $same = $same && $level['selected'];
                 $criteria[$criterion['id']] = ['levelid' => $levelid, 'remark' => $remarks[$criterion['id']] ?? ''];
                 $scores[] = ['criterionid' => $criterion['id'], 'score' => $level['score'],
                     'maxscore' => $criterion['maxscore'], 'bloom' => $criterion['bloom'] ?? ''];
             }
             $data->advancedgrading = ['criteria' => $criteria];
-        } else if ($grade !== null) {
+        } else {
             $max = $assignment->max_grade();
-            if ($grade < 0 || ($max > 0 && $grade > $max)) {
+            if ($grade !== null && ($grade < 0 || $grade > $max)) {
                 throw new \moodle_exception('error:graderange', 'local_gradeflow', '', format_float($max, 2));
             }
-            $data->grade = $grade;
+            $old = $previous && $previous->grade !== null && $previous->grade >= 0 ? (float)$previous->grade : null;
+            $same = $grade === null || $old === null ? $grade === $old : abs($grade - $old) < 0.00001;
+            if ($max > 0) {
+                // An empty field takes the grade back, as in the form of Moodle.
+                $data->grade = $grade ?? '';
+            }
+        }
+        if (!$same && $assignment->is_locked($userid)) {
+            // Moodle would leave the old grade without a word.
+            throw new \moodle_exception('error:gradelocked', 'local_gradeflow');
         }
         $feedback = trim($feedback);
         $plugin = $assignment->assign->get_feedback_plugin_by_type('comments');
@@ -86,7 +148,6 @@ final class grading_service {
             'text' => $feedback === '' ? '' : text_to_html(s($feedback), false, false, true),
             'format' => FORMAT_HTML,
         ];
-        $comment = $previous ? $DB->get_record('assignfeedback_comments', ['grade' => $previous->id]) : null;
         if ($comment && self::same_text($assignment->feedback_text($comment), $feedback)) {
             // The workspace shows plain text. Unchanged feedback keeps its links, lists and other formatting.
             $data->assignfeedbackcomments_editor = ['text' => $comment->commenttext, 'format' => $comment->commentformat];
@@ -102,7 +163,8 @@ final class grading_service {
                 'maxgrade' => $assignment->max_grade(),
             ], $userid);
         }
-        return ['grade' => $value, 'graded' => $value !== null];
+        $comment = $saved ? $DB->get_record('assignfeedback_comments', ['grade' => $saved->id]) : null;
+        return ['grade' => $value, 'graded' => $value !== null, 'gradetime' => assignment::grade_time($saved, $comment)];
     }
 
     /**

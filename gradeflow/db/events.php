@@ -40,6 +40,10 @@ $observers = [
         'callback' => [\local_gradeflow\observer::class, 'course_deleted'],
     ],
     [
+        'eventname' => '\core\event\course_reset_ended',
+        'callback' => [\local_gradeflow\observer::class, 'course_reset'],
+    ],
+    [
         'eventname' => '\core\event\user_deleted',
         'callback' => [\local_gradeflow\observer::class, 'user_deleted'],
     ],

@@ -229,7 +229,7 @@ final class document_parser {
      */
     private static function pdf_text_operators(string $stream): string {
         $out = '';
-        if (!preg_match_all('/BT(.*?)ET/s', $stream, $blocks)) {
+        if (!preg_match_all('/\bBT\b(.*?)\bET\b/s', $stream, $blocks)) {
             return '';
         }
         foreach ($blocks[1] as $block) {
@@ -239,9 +239,10 @@ final class document_parser {
                     $out .= "\n";
                     continue;
                 }
-                preg_match_all('/\(((?:[^)\\\\]|\\\\.)*)\)/s', $op, $strings);
-                foreach ($strings[1] as $str) {
-                    $out .= self::pdf_unescape($str);
+                // A large negative number between two strings of TJ is the gap between two words.
+                preg_match_all('/\(((?:[^)\\\\]|\\\\.)*)\)|(-\d{3,})/s', $op, $strings, PREG_SET_ORDER);
+                foreach ($strings as $str) {
+                    $out .= isset($str[2]) ? ((int)$str[2] <= -200 ? ' ' : '') : self::pdf_unescape($str[1]);
                 }
             }
             $out .= "\n";

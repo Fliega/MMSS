@@ -61,11 +61,16 @@ The images are drawn mockups with example data. They show the layout of the page
 | Moodle | 4.5 LTS to 5.3 LTS |
 | PHP | 8.1 or later, as required by the Moodle release |
 | Databases | PostgreSQL and MariaDB (tested) |
-| Release | 1.0.1 (beta) |
+| Release | 1.0.4 (beta) |
 | Dependencies | Standard log store (`logstore_standard`) and cron. Optional: CourseForge and GradeFlow |
 
 Without the other plugins of the suite, mastery is calculated from quiz questions and activities that are tagged
 `bloom:<level>` manually.
+
+## Quality
+
+Number and size of the tests, and what was not tested: see [Quality](../README.md#quality) in the README of the suite and its
+[test plan](../docs/TEST_PLAN.md).
 
 ## Installation
 
@@ -165,6 +170,10 @@ The event data is described in [UPGRADING.md](../UPGRADING.md).
 ## Known limitations
 
 - The risk score is a heuristic and a starting point for a conversation with the student, not a prediction.
+- The totals of categories and the site count enrolments: a student of three courses counts three times. They cover the
+  courses up to the limit in *Courses per roll-up*.
+- The fonts of Moodle have no Chinese, Japanese and Korean letters. For board packs with such course names, set a font for
+  PDF files with `$CFG->pdfexportfont`.
 - The dashboards have no filters for term, group or time period.
 - Charts are bars with data tables and are not interactive.
 

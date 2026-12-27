@@ -72,6 +72,8 @@ class send_nudge extends external_api {
         if (count($params['userids']) > 200) {
             throw new \invalid_parameter_exception('At most 200 students per call');
         }
+        // Sending many emails takes a while, and other pages of the teacher must not wait for it.
+        \core\session\manager::write_close();
         return \local_pulseboard\nudge_service::send($params['courseid'], $params['userids'], $params['message']);
     }
 

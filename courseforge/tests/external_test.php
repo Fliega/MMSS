@@ -27,6 +27,12 @@ namespace local_courseforge;
 
 use core_external\external_api;
 
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/fixtures/ai_stand_in.php');
+
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\external\generate_blueprint::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\external\regenerate_item::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\external\save_blueprint::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\external\forge_blueprint::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\external\get_blueprint_status::class)]
@@ -34,11 +40,15 @@ use core_external\external_api;
  * Tests for the web services, called the way the AJAX service calls them.
  *
  * @package    local_courseforge
+ * @covers     \local_courseforge\external\generate_blueprint
+ * @covers     \local_courseforge\external\regenerate_item
  * @covers     \local_courseforge\external\save_blueprint
  * @covers     \local_courseforge\external\forge_blueprint
  * @covers     \local_courseforge\external\get_blueprint_status
  */
 final class external_test extends \advanced_testcase {
+    use ai_stand_in;
+
     /**
      * Save, check status and forge through call_external_function().
      */
@@ -106,5 +116,56 @@ final class external_test extends \advanced_testcase {
         );
         $this->assertTrue($result['error']);
         $this->assertSame('error:nosections', $result['exception']->errorcode);
+    }
+
+    /**
+     * A blueprint and one regenerated item come from the answer of the AI. Work saved during the answer stays.
+     */
+    public function test_generate_and_regenerate(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $this->setUser($teacher);
+        $_POST['sesskey'] = sesskey();
+        $generator = $this->getDataGenerator()->get_plugin_generator('local_courseforge');
+        $bp = $generator->create_blueprint(['courseid' => $course->id, 'document' => []]);
+        $id = (int)$bp->id;
+        $doc = $generator->sample_document();
+        $doc['sections'][0]['questions'][] = ['qtype' => 'hotspot', 'questiontext' => 'x'];
+        $during = fn() => null;
+        $answer = json_encode($doc);
+        $this->answer_ai(function () use (&$answer, &$during) {
+            $during();
+            return $answer;
+        }, (int)$teacher->id, \context_course::instance($course->id));
+
+        $result = external_api::call_external_function('local_courseforge_generate_blueprint', ['blueprintid' => $id]);
+        $this->assertFalse($result['error'], json_encode($result));
+        $this->assertCount(1, $result['data']['dropped']);
+        $this->assertStringContainsString('hotspot', $result['data']['dropped'][0]);
+
+        // Somebody renames the section while the model writes a new first question.
+        $answer = json_encode(['qtype' => 'essay', 'questiontext' => 'Why is n<30 small?']);
+        $during = function () use ($id) {
+            $doc = blueprint_manager::document(blueprint_manager::get($id));
+            $doc['sections'][0]['title'] = 'Renamed';
+            blueprint_manager::save_document(blueprint_manager::get($id), $doc);
+        };
+        $args = ['blueprintid' => $id, 'section' => 0, 'kind' => 'question', 'index' => 0];
+        $result = external_api::call_external_function('local_courseforge_regenerate_item', $args);
+        $this->assertFalse($result['error'], json_encode($result));
+        $doc = blueprint_manager::document(blueprint_manager::get($id));
+        $this->assertSame('Renamed', $doc['sections'][0]['title']);
+        $this->assertSame('Why is n<30 small?', $doc['sections'][0]['questions'][0]['name']);
+
+        // Somebody removes the question that is being written again.
+        $during = function () use ($id) {
+            $doc = blueprint_manager::document(blueprint_manager::get($id));
+            array_shift($doc['sections'][0]['questions']);
+            blueprint_manager::save_document(blueprint_manager::get($id), $doc);
+        };
+        $result = external_api::call_external_function('local_courseforge_regenerate_item', $args);
+        $this->assertSame('error:itemchanged', $result['exception']->errorcode);
+        $this->assertCount(3, blueprint_manager::document(blueprint_manager::get($id))['sections'][0]['questions']);
     }
 }

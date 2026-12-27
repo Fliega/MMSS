@@ -118,6 +118,62 @@ final class assignment {
     }
 
     /**
+     * Why grades of this assignment cannot be given in the workspace.
+     *
+     * @return string|null String id, null when the workspace can grade.
+     */
+    public function unsupported(): ?string {
+        $method = get_grading_manager($this->context, 'mod_assign', 'submissions')->get_active_method();
+        if ($method && $method !== 'rubric') {
+            return 'error:method';
+        }
+        if ((float)$this->assign->get_instance()->grade < 0) {
+            return 'error:scale';
+        }
+        // Moodle 5.2 and later: several markers give marks, and the grade is calculated from them.
+        if (method_exists($this->assign, 'is_using_multiple_marking') && $this->assign->is_using_multiple_marking()) {
+            return 'error:multiplemarking';
+        }
+        return null;
+    }
+
+    /**
+     * Whether Moodle would refuse a new grade: locked or overridden in the gradebook, or already released.
+     *
+     * @param int $userid
+     * @return bool
+     */
+    public function is_locked(int $userid): bool {
+        return $this->assign->grading_disabled($userid)
+            || (method_exists($this->assign, 'grading_locked') && $this->assign->grading_locked($userid));
+    }
+
+    /**
+     * The submission of a student. In a team assignment it belongs to the group.
+     *
+     * @param int $userid
+     * @return \stdClass|null
+     */
+    private function current_submission(int $userid): ?\stdClass {
+        $submission = $this->assign->get_instance()->teamsubmission
+            ? $this->assign->get_group_submission($userid, 0, false) : $this->assign->get_user_submission($userid, false);
+        return $submission ?: null;
+    }
+
+    /**
+     * When the grade or the feedback of a student was last saved. Tells a grader that somebody else was faster.
+     *
+     * @param \stdClass|false|null $grade Row of assign_grades.
+     * @param \stdClass|false|null $comment Row of assignfeedback_comments.
+     * @return int 0 when there is neither a grade nor feedback.
+     */
+    public static function grade_time($grade, $comment): int {
+        $hascomment = $comment && trim((string)$comment->commenttext) !== '';
+        $given = $grade && (($grade->grade !== null && $grade->grade >= 0) || $hascomment);
+        return $given ? (int)$grade->timemodified : 0;
+    }
+
+    /**
      * Cohort list for the workspace, in the order graders step through it.
      *
      * @return array{students: array, graded: int, total: int}
@@ -203,7 +259,7 @@ final class assignment {
         ) {
             throw new \moodle_exception('error:notparticipant', 'local_gradeflow');
         }
-        $submission = $this->assign->get_user_submission($userid, false);
+        $submission = $this->current_submission($userid);
         $files = [];
         $onlinetext = '';
         if ($submission) {
@@ -263,6 +319,7 @@ final class assignment {
             'onlinetext' => $onlinetext,
             'grade' => ($grade && $grade->grade !== null && $grade->grade >= 0) ? (float)$grade->grade : null,
             'feedback' => $comment ? $this->feedback_text($comment) : '',
+            'gradetime' => self::grade_time($grade, $comment),
             'criteria' => $rubric ? $this->rubric_state($rubric, $grade ? (int)$grade->id : 0) : [],
             'notes' => annotation_manager::list((int)$this->cm->id, $userid),
         ];

@@ -109,6 +109,25 @@ final class observer {
     }
 
     /**
+     * Remove the data of people who were unenrolled by a course reset.
+     *
+     * @param \core\event\course_reset_ended $event
+     */
+    public static function course_reset(\core\event\course_reset_ended $event): void {
+        global $DB;
+        $courseid = (int)$event->courseid;
+        foreach (['daily', 'mastery', 'risk', 'nudges'] as $table) {
+            $DB->delete_records_select(
+                'local_pulseboard_' . $table,
+                'courseid = ? AND userid NOT IN (SELECT ue.userid FROM {user_enrolments} ue
+                                                   JOIN {enrol} e ON e.id = ue.enrolid WHERE e.courseid = ?)',
+                [$courseid, $courseid]
+            );
+        }
+        \cache::make('local_pulseboard', 'course_heatmaps')->delete($courseid);
+    }
+
+    /**
      * Remove the data of a deleted user.
      *
      * @param \core\event\user_deleted $event

@@ -27,6 +27,12 @@
     overflow-y: auto;
 }
 
+.lgf-workspace .lgf-cohortbtn {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: break-word;
+}
+
 .lgf-workspace .lgf-cohort .list-group-item.active .lgf-cohortbtn {
     color: inherit;
     font-weight: 600;

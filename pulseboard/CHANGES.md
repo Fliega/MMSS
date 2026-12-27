@@ -6,6 +6,18 @@
 -->
 # PulseBoard change log
 
+## 1.0.4 (2026-12-26)
+
+- Missed milestones were wrong in several cases, so that students looked at risk who were not. Work handed in by one member now counts for the whole team, hidden activities do not count, and neither does work for which a student has an extension, an exception or no access.
+- Students who had just enrolled were in the high band before they could open the course, and courses were scored before their start. New students are now measured from the start of the course or of their enrolment.
+- After a second attempt, only the latest rubric counts for the mastery. The points of all attempts used to be added up.
+- Mastery from deleted attempts, removed tags and withdrawn grades disappears with the next nightly run.
+- The board pack prints course names in Greek, Cyrillic, Arabic, Thai, Tamil and other scripts. They used to be question marks. Chinese, Japanese and Korean names need a font of the site (`$CFG->pdfexportfont`), else they appear as boxes.
+- One digest that cannot be built no longer holds back all others.
+- Two teachers who send a nudge at the same moment no longer both reach the same student, and other pages open while many messages are sent.
+- A course reset that unenrols students deletes what was stored about them.
+- The explanations in the watchlist are readable on phones.
+
 ## 1.0.3 (2026-12-25)
 
 - The overview and the export no longer end with an error or a debugging message.

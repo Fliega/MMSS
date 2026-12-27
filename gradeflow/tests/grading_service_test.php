@@ -242,4 +242,127 @@ final class grading_service_test extends \advanced_testcase {
         $DB->insert_record('assign_submission', $first);
         $this->assertSame(0, (new assignment((int)$s->cm->id))->manifest()['graded']);
     }
+
+    /**
+     * A second grader does not replace the grade of the first without knowing it.
+     */
+    public function test_two_graders(): void {
+        $this->resetAfterTest();
+        $s = $this->getDataGenerator()->get_plugin_generator('local_gradeflow')->create_scenario(false);
+        $second = $this->getDataGenerator()->create_and_enrol($s->course, 'editingteacher');
+        $student = (int)$s->students[0]->id;
+        $assignment = new assignment((int)$s->cm->id);
+        $this->setUser($second);
+        $seen = $assignment->submission($student)['gradetime'];
+        $this->assertSame(0, $seen);
+        $this->setUser($s->teacher);
+        $first = grading_service::save($assignment, $student, 60.0, [], 'First', $seen);
+        $this->assertGreaterThan(0, $first['gradetime']);
+
+        $this->setUser($second);
+        try {
+            grading_service::save($assignment, $student, 30.0, [], 'Second', $seen);
+            $this->fail('The second grader must hear about the first.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('error:gradechanged', $e->errorcode);
+            $this->assertStringContainsString('60.00', $e->getMessage());
+            $this->assertStringContainsString('James Carter', $e->getMessage());
+        }
+        $this->assertEquals(60, $assignment->submission($student)['grade']);
+        // Saving again, now that the other grade is known, works.
+        $this->assertEquals(30, grading_service::save($assignment, $student, 30.0, [], 'Second', $first['gradetime'])['grade']);
+    }
+
+    /**
+     * A grade that Moodle would not change is an error and not "saved". Feedback alone can still be changed.
+     */
+    public function test_locked_grade(): void {
+        $this->resetAfterTest();
+        $s = $this->getDataGenerator()->get_plugin_generator('local_gradeflow')->create_scenario(false);
+        $this->setUser($s->teacher);
+        $student = (int)$s->students[0]->id;
+        $assignment = new assignment((int)$s->cm->id);
+        grading_service::save($assignment, $student, 60.0, [], '');
+        $item = \grade_item::fetch(['courseid' => $s->course->id, 'itemmodule' => 'assign', 'iteminstance' => $s->cm->instance]);
+        \grade_grade::fetch(['itemid' => $item->id, 'userid' => $student])->set_locked(time(), false, false);
+
+        grading_service::save($assignment, $student, 60.0, [], 'Only the text is new');
+        $this->assertSame('Only the text is new', trim($assignment->submission($student)['feedback']));
+        $this->expectExceptionMessage(get_string('error:gradelocked', 'local_gradeflow'));
+        grading_service::save($assignment, $student, 80.0, [], '');
+    }
+
+    /**
+     * An empty field takes a grade back.
+     */
+    public function test_clear_grade(): void {
+        $this->resetAfterTest();
+        $s = $this->getDataGenerator()->get_plugin_generator('local_gradeflow')->create_scenario(false);
+        $this->setUser($s->teacher);
+        $assignment = new assignment((int)$s->cm->id);
+        grading_service::save($assignment, (int)$s->students[0]->id, 60.0, [], '');
+        $this->assertSame(1, $assignment->manifest()['graded']);
+        $this->assertFalse(grading_service::save($assignment, (int)$s->students[0]->id, null, [], '')['graded']);
+        $this->assertSame(0, $assignment->manifest()['graded']);
+    }
+
+    /**
+     * Scales and other grading methods are refused instead of keeping the old grade in silence.
+     */
+    public function test_unsupported_methods(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $s = $this->getDataGenerator()->get_plugin_generator('local_gradeflow')->create_scenario(false);
+        $this->setUser($s->teacher);
+        $this->assertNull((new assignment((int)$s->cm->id))->unsupported());
+        get_grading_manager($s->context, 'mod_assign', 'submissions')->set_active_method('guide');
+        $this->assertSame('error:method', (new assignment((int)$s->cm->id))->unsupported());
+        get_grading_manager($s->context, 'mod_assign', 'submissions')->set_active_method('');
+        $scale = $this->getDataGenerator()->create_scale();
+        $DB->set_field('assign', 'grade', -$scale->id, ['id' => $s->cm->instance]);
+        $this->expectExceptionMessage(get_string('error:scale', 'local_gradeflow'));
+        grading_service::save(new assignment((int)$s->cm->id), (int)$s->students[0]->id, 2.0, [], '');
+    }
+
+    /**
+     * Every member of a team shows the work of the team.
+     */
+    public function test_team_submission(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator()->get_plugin_generator('local_gradeflow');
+        $s = $generator->create_scenario(false);
+        $DB->set_field('assign', 'teamsubmission', 1, ['id' => $s->cm->instance]);
+        $group = $this->getDataGenerator()->create_group(['courseid' => $s->course->id]);
+        foreach ($s->students as $student) {
+            $this->getDataGenerator()->create_group_member(['groupid' => $group->id, 'userid' => $student->id]);
+        }
+        $this->getDataGenerator()->get_plugin_generator('mod_assign')->create_submission([
+            'userid' => $s->students[0]->id, 'cmid' => $s->cm->id, 'onlinetext' => 'Report of the team']);
+        $this->setUser($s->teacher);
+        $assignment = new assignment((int)$s->cm->id);
+        foreach ($s->students as $student) {
+            $this->assertStringContainsString('Report of the team', $assignment->submission((int)$student->id)['onlinetext']);
+        }
+        $counts = local\progress::counts([$s->cm->instance => get_fast_modinfo($s->course)->get_cm($s->cm->id)]);
+        $this->assertSame(['submitted' => 2, 'graded' => 0, 'pending' => 2], $counts[$s->cm->instance]);
+    }
+
+    /**
+     * Grades without a submission do not hide work that waits, and suspended people are not counted.
+     */
+    public function test_pending_count(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator()->get_plugin_generator('local_gradeflow');
+        $s = $generator->create_scenario(false);
+        $gone = $this->getDataGenerator()->create_and_enrol($s->course, 'student');
+        $generator->submit($s->cm, $s->students[0]);
+        $generator->submit($s->cm, $gone);
+        $DB->set_field('user_enrolments', 'status', ENROL_USER_SUSPENDED, ['userid' => $gone->id]);
+        $this->setUser($s->teacher);
+        grading_service::save(new assignment((int)$s->cm->id), (int)$s->students[1]->id, 50.0, [], '');
+        $counts = local\progress::counts([$s->cm->instance => get_fast_modinfo($s->course)->get_cm($s->cm->id)]);
+        $this->assertSame(['submitted' => 1, 'graded' => 1, 'pending' => 1], $counts[$s->cm->instance]);
+    }
 }
