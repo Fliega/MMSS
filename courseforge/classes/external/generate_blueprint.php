@@ -27,6 +27,7 @@ namespace local_courseforge\external;
 
 use core_external\external_api;
 use core_external\external_function_parameters;
+use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
 
@@ -60,8 +61,10 @@ class generate_blueprint extends external_api {
             ['blueprintid' => $blueprintid]
         );
         $record = helper::load($blueprintid, 'local/courseforge:use');
-        $record = \local_courseforge\blueprint_manager::generate($record, (int)$USER->id);
-        return ['status' => $record->status, 'canvas' => helper::canvas_json($record)];
+        // The model can take minutes. Other pages of this person must not wait for it.
+        \core\session\manager::write_close();
+        $record = \local_courseforge\blueprint_manager::generate($record, (int)$USER->id, $dropped);
+        return ['status' => $record->status, 'canvas' => helper::canvas_json($record), 'dropped' => array_slice($dropped, 0, 20)];
     }
 
     /**
@@ -73,6 +76,9 @@ class generate_blueprint extends external_api {
         return new external_single_structure([
             'status' => new external_value(PARAM_ALPHA, 'Blueprint status'),
             'canvas' => new external_value(PARAM_RAW, 'Canvas template context as JSON'),
+            'dropped' => new external_multiple_structure(
+                new external_value(PARAM_RAW, 'Why a part of the answer was left out')
+            ),
         ]);
     }
 }

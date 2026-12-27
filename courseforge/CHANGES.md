@@ -6,6 +6,20 @@
 -->
 # CourseForge change log
 
+## 1.0.3 (2026-12-26)
+
+- One activity or question that could not be used no longer discards the whole answer of the AI provider. It is left out, and the studio names it. Small faults in the format of an answer, such as a line break in a text or a comma too many, are repaired.
+- A comparison such as "n<30" or "p<0.05" is kept in instructions, in the guidance of templates and in generated texts. The text after the sign used to be cut off.
+- An AI server that never answers no longer holds a request open without end: a call ends after 10 minutes with a message. While the studio waits, other pages of the author open as usual.
+- When somebody else changes a blueprint while one item is generated again, the new item no longer overwrites that change.
+- Moving or removing an item whose change could not be saved is taken back on the page. Unsaved texts are saved before an item is generated again.
+- Words with "ET" in capital letters, such as "PLANET", no longer cut off the text of a PDF page, and words in PDF files with separate letter positions keep their spaces.
+- A typing error in the allowance of a role no longer switches AI off for that role; the stored value stays.
+- Failed calls in the audit ledger have a label and are readable in dark mode.
+- The links to the settings in the governance console appear only for people who may open them.
+- The studio no longer scrolls sideways on phones. The list of file types below the upload field was wider than the screen.
+- On Moodle 4.5, secondary texts are dark enough to read, and select boxes, distances and font sizes look like on newer versions.
+
 ## 1.0.2 (2026-12-25)
 
 - The studio could end with an error when a blueprint was opened. It loads now.

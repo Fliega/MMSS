@@ -46,7 +46,8 @@ $PAGE->set_context($context);
 $PAGE->set_pagelayout('admin');
 $PAGE->set_title(get_string('governance', 'local_courseforge'));
 $PAGE->set_heading(get_string('governance', 'local_courseforge'));
-if (has_capability('moodle/site:config', $context)) {
+$canconfig = has_capability('moodle/site:config', $context);
+if ($canconfig) {
     admin_externalpage_setup('local_courseforge_governance');
 }
 
@@ -132,8 +133,9 @@ echo $OUTPUT->render_from_template('local_courseforge/governance', [
     'localonly' => ai_orchestrator::routing_is_local_only(),
     'piiredaction' => (bool)get_config('local_courseforge', 'piiredaction'),
     'restrictedlocalonly' => (bool)get_config('local_courseforge', 'restrictedlocalonly'),
-    'aisettingsurl' => (new moodle_url('/admin/settings.php', ['section' => 'aiprovider']))->out(false),
-    'settingsurl' => (new moodle_url('/admin/settings.php', ['section' => 'local_courseforge']))->out(false),
+    // Managers may govern, but only administrators can open the settings.
+    'aisettingsurl' => $canconfig ? (new moodle_url('/admin/settings.php', ['section' => 'aiprovider']))->out(false) : null,
+    'settingsurl' => $canconfig ? (new moodle_url('/admin/settings.php', ['section' => 'local_courseforge']))->out(false) : null,
     'quotas' => quota_manager::export_rows(),
     'departments' => $departments,
     'hasdepartments' => !empty($departments),

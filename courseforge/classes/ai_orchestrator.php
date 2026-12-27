@@ -46,6 +46,9 @@ final class ai_orchestrator {
     /** @var int Seconds a call waits for another call of the same user. */
     private const LOCKWAIT = 60;
 
+    /** @var int Seconds one answer may take. A local model needs minutes for a blueprint. */
+    public const TIMELIMIT = 600;
+
     /**
      * Whether text generation is available on this site.
      *
@@ -163,12 +166,19 @@ final class ai_orchestrator {
             $provider = self::provider_names()[0] ?? null;
             $response = null;
             $error = get_string('serverconnection', 'error');
+            // The AI subsystem has no time limit of its own: a server that never answers would hold the page for ever.
+            $client = \core\di::get(\core\http_client::class);
+            $options = ['timeout' => self::TIMELIMIT, 'connect_timeout' => 10] + $client->getConfig();
+            \core\di::set(\core\http_client::class, new \core\http_client($options));
+            \core_php_time_limit::raise(self::TIMELIMIT + 60);
             try {
                 $response = \core\di::get(manager::class)->process_action($aiaction);
                 $error = (string)$response->get_errormessage();
             } catch (\Throwable $e) {
                 // Providers throw when the server cannot be reached. The message holds its address, so it is not shown.
                 debugging('CourseForge AI request failed: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            } finally {
+                \core\di::set(\core\http_client::class, $client);
             }
 
             if (!$response || !$response->get_success()) {

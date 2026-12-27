@@ -118,6 +118,77 @@ final class assignment {
     }
 
     /**
+     * Why grades of this assignment cannot be given in the workspace.
+     *
+     * @return string|null String id, null when the workspace can grade.
+     */
+    public function unsupported(): ?string {
+        $method = get_grading_manager($this->context, 'mod_assign', 'submissions')->get_active_method();
+        if ($method && $method !== 'rubric') {
+            return 'error:method';
+        }
+        // With a rubric, Moodle itself turns the points into an item of the scale.
+        if ((float)$this->assign->get_instance()->grade < 0 && !$this->rubric()) {
+            return 'error:scale';
+        }
+        // Moodle 5.2 and later: several markers give marks, and the grade is calculated from them.
+        if (method_exists($this->assign, 'is_using_multiple_marking') && $this->assign->is_using_multiple_marking()) {
+            return 'error:multiplemarking';
+        }
+        return null;
+    }
+
+    /**
+     * Whether Moodle would refuse a new grade: locked or overridden in the gradebook, or already released.
+     *
+     * @param int $userid
+     * @return bool
+     */
+    public function is_locked(int $userid): bool {
+        return $this->assign->grading_disabled($userid)
+            || (method_exists($this->assign, 'grading_locked') && $this->assign->grading_locked($userid));
+    }
+
+    /**
+     * The submission of a student. In a team assignment it belongs to the group.
+     *
+     * @param int $userid
+     * @return \stdClass|null
+     */
+    private function current_submission(int $userid): ?\stdClass {
+        $submission = $this->assign->get_instance()->teamsubmission
+            ? $this->assign->get_group_submission($userid, 0, false) : $this->assign->get_user_submission($userid, false);
+        return $submission ?: null;
+    }
+
+    /**
+     * When the grade or the feedback of a student was last saved. Tells a grader that somebody else was faster.
+     *
+     * @param \stdClass|false|null $grade Row of assign_grades.
+     * @param \stdClass|false|null $comment Row of assignfeedback_comments.
+     * @return int 0 when there is neither a grade nor feedback.
+     */
+    public static function grade_time($grade, $comment): int {
+        $hascomment = $comment && trim((string)$comment->commenttext) !== '';
+        $given = $grade && (($grade->grade !== null && $grade->grade >= 0) || $hascomment);
+        return $given ? (int)$grade->timemodified : 0;
+    }
+
+    /**
+     * Grade as people read it: a number, an item of the scale, or a dash without a grade.
+     *
+     * @param \stdClass|false|null $grade Row of assign_grades.
+     * @return string
+     */
+    public function grade_text($grade): string {
+        if (!$grade || $grade->grade === null || $grade->grade < 0) {
+            return '-';
+        }
+        $max = (int)$this->assign->get_instance()->grade;
+        return $max < 0 ? (string)(make_grades_menu($max)[(int)$grade->grade] ?? '-') : format_float((float)$grade->grade, 2);
+    }
+
+    /**
      * Cohort list for the workspace, in the order graders step through it.
      *
      * @return array{students: array, graded: int, total: int}
@@ -147,6 +218,9 @@ final class assignment {
                                               WHERE x.assignment = :assignment2 AND x.grade >= 0 AND x.userid $insql
                                                     AND " . self::NEWERATTEMPT . "
                                            GROUP BY x.userid", $params);
+        if ($this->assign->get_instance()->teamsubmission) {
+            ['submitted' => $submitted, 'graded' => $graded] = local\team::state($this->assign->get_instance(), array_keys($users));
+        }
         $blindids = [];
         if ($this->is_blind()) {
             $known = $DB->get_records_menu('assign_user_mapping', ['assignment' => $instanceid], '', 'userid, id');
@@ -203,7 +277,7 @@ final class assignment {
         ) {
             throw new \moodle_exception('error:notparticipant', 'local_gradeflow');
         }
-        $submission = $this->assign->get_user_submission($userid, false);
+        $submission = $this->current_submission($userid);
         $files = [];
         $onlinetext = '';
         if ($submission) {
@@ -263,6 +337,7 @@ final class assignment {
             'onlinetext' => $onlinetext,
             'grade' => ($grade && $grade->grade !== null && $grade->grade >= 0) ? (float)$grade->grade : null,
             'feedback' => $comment ? $this->feedback_text($comment) : '',
+            'gradetime' => self::grade_time($grade, $comment),
             'criteria' => $rubric ? $this->rubric_state($rubric, $grade ? (int)$grade->id : 0) : [],
             'notes' => annotation_manager::list((int)$this->cm->id, $userid),
         ];

@@ -97,7 +97,7 @@ final class blueprint_manager {
             'courseid' => $courseid,
             'userid' => (int)$USER->id,
             'title' => \core_text::substr(trim($data->title), 0, 255),
-            'instructions' => trim((string)($data->instructions ?? '')),
+            'instructions' => schema_validator::text($data->instructions ?? '', 20000),
             'pedagogymodel' => in_array($data->pedagogymodel ?? '', prompt_builder::MODELS) ? $data->pedagogymodel : 'bloom',
             'difficulty' => in_array($data->difficulty ?? '', prompt_builder::DIFFICULTIES) ? $data->difficulty : 'undergraduate',
             'sectioncount' => max(1, min(schema_validator::MAXSECTIONS, (int)($data->sectioncount ?? 4))),
@@ -215,9 +215,10 @@ final class blueprint_manager {
      *
      * @param \stdClass $record
      * @param int $userid
+     * @param string[]|null $dropped Gets the reasons why parts of the answer were left out.
      * @return \stdClass Updated record.
      */
-    public static function generate(\stdClass $record, int $userid): \stdClass {
+    public static function generate(\stdClass $record, int $userid, ?array &$dropped = null): \stdClass {
         global $DB;
         self::require_editable($record);
         $context = \context_course::instance($record->courseid);
@@ -244,7 +245,10 @@ final class blueprint_manager {
             $payload,
             ['blueprintid' => $record->id, 'restricted' => (bool)$record->restricted, 'action' => 'generate']
         );
-        $document = schema_validator::validate_blueprint(schema_validator::decode($result['text']));
+        $dropped = [];
+        $document = schema_validator::validate_blueprint(schema_validator::decode($result['text']), $dropped);
+        // The answer took a while. Somebody may have written the blueprint into the course in the meantime.
+        self::require_editable(self::get((int)$record->id));
         if ($document['title'] === '') {
             $document['title'] = $record->title;
         }
@@ -284,6 +288,14 @@ final class blueprint_manager {
         $item = schema_validator::decode($result['text']);
         $item = $kind === 'question' ? schema_validator::validate_question($item, $title)
             : schema_validator::validate_activity($item, $title);
+        // Changes saved while the model was working stay. The item must still be the one that was sent.
+        $record = self::get((int)$record->id);
+        self::require_editable($record);
+        $current = self::document($record);
+        if (($current['sections'][$section][$list][$index] ?? null) !== $document['sections'][$section][$list][$index]) {
+            throw new \moodle_exception('error:itemchanged', 'local_courseforge');
+        }
+        $document = $current;
         $document['sections'][$section][$list][$index] = $item;
         $DB->update_record('local_courseforge_blueprints', (object)[
             'id' => $record->id,

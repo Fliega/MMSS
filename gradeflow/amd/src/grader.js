@@ -30,6 +30,7 @@ import Notification from 'core/notification';
 import Pending from 'core/pending';
 import {add as addToast} from 'core/toast';
 import {getStrings} from 'core/str';
+import {draftKey, keep, forget, recover} from 'local_gradeflow/drafts';
 
 const call = (methodname, args) => Promise.resolve(Ajax.call([{methodname, args}])[0]);
 const render = (name, context) => Promise.resolve(Templates.renderForPromise(name, context));
@@ -37,11 +38,15 @@ const render = (name, context) => Promise.resolve(Templates.renderForPromise(nam
 /** @var {Number} Upper limit of prefetched PDF bytes kept in memory. */
 const PDFCACHEBYTES = 150 * 1024 * 1024;
 
+/** @var {Number} Milliseconds after which a submission loaded ahead is loaded again: the learner may have changed it. */
+const MAXAGE = 5 * 60 * 1000;
+
 const STRINGS = [
     'saved', 'savedgrade', 'progresstext', 'draftrestored', 'drafting', 'drafted', 'snippetadded', 'snippetdeleted',
     'noteadded', 'notedeleted', 'prefssaved', 'rubrictotal', 'status_submitted', 'status_draft', 'status_new',
     'status_reopened', 'notetype_note', 'notetype_praise', 'notetype_issue', 'scope_personal', 'scope_course',
-    'scope_site', 'graded', 'notsubmitted', 'allgraded',
+    'scope_site', 'graded', 'notsubmitted', 'allgraded', 'draftoutdated', 'draftedother',
+    'notsaved',
 ];
 
 /**
@@ -59,6 +64,10 @@ class Workspace {
         this.prefs = this.config.prefs;
         this.students = [];
         this.index = -1;
+        // Position of the learner who was asked for last, while the page may still show the one before.
+        this.wanted = -1;
+        this.saving = false;
+        this.drafting = false;
         this.cache = new Map();
         this.pdfs = new Map();
         this.pdfbytes = 0;
@@ -86,9 +95,19 @@ class Workspace {
         }
         let start = this.students.findIndex(s => s.userid === this.config.userid);
         if (start < 0) {
-            start = this.students.findIndex(s => s.submitted && !s.graded);
+            start = this.students.findIndex(s => this.isOpen(s));
         }
         await this.open(Math.max(0, start));
+    }
+
+    /**
+     * Whether a learner still waits for a grade. Learners who handed in nothing only count when nobody can hand in.
+     *
+     * @param {Object} s
+     * @returns {Boolean}
+     */
+    isOpen(s) {
+        return !s.graded && (s.submitted || !this.students.some(other => other.submitted));
     }
 
     /**
@@ -99,7 +118,7 @@ class Workspace {
         list.innerHTML = '';
         this.students.forEach((s, i) => {
             const li = document.createElement('li');
-            li.className = 'list-group-item list-group-item-action d-flex align-items-center gap-2 p-1 ps-2';
+            li.className = 'list-group-item list-group-item-action d-flex flex-wrap align-items-center gap-1 p-1 ps-2';
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'btn btn-link btn-sm text-start p-0 me-auto lgf-cohortbtn';
@@ -142,15 +161,16 @@ class Workspace {
      * @returns {Promise<Object>}
      */
     fetch(userid) {
-        if (!this.cache.has(userid)) {
+        const entry = this.cache.get(userid);
+        if (!entry || Date.now() - entry.time > MAXAGE) {
             const promise = call('local_gradeflow_get_submission', {cmid: this.config.cmid, userid})
                 .catch(e => {
                     this.cache.delete(userid);
                     throw e;
                 });
-            this.cache.set(userid, promise);
+            this.cache.set(userid, {promise, time: Date.now()});
         }
-        return this.cache.get(userid);
+        return this.cache.get(userid).promise;
     }
 
     /**
@@ -166,11 +186,16 @@ class Workspace {
         const pending = new Pending('local_gradeflow/open');
         const panel = this.region('student');
         panel.setAttribute('aria-busy', 'true');
+        this.wanted = index;
         try {
-            this.index = index;
             const data = await this.fetch(this.students[index].userid);
-            this.current = data;
             const {html, js} = await render('local_gradeflow/student', this.context(data, 0));
+            if (this.wanted !== index) {
+                // The grader went on to somebody else while this one was loading.
+                return;
+            }
+            this.index = index;
+            this.current = data;
             await Templates.replaceNodeContents(panel, html, js);
             this.criterion = 0;
             this.restoreDraft();
@@ -182,6 +207,9 @@ class Workspace {
             url.searchParams.set('userid', data.userid);
             window.history.replaceState(null, '', url);
         } catch (e) {
+            if (this.wanted === index) {
+                this.wanted = this.index;
+            }
             Notification.exception(e);
         } finally {
             panel.setAttribute('aria-busy', 'false');
@@ -213,6 +241,7 @@ class Workspace {
             criteria: data.criteria.map((c, i) => ({...c, index: i, levels: c.levels.map((l, j) => ({...l, key: j + 1}))})),
             grade: data.grade === null ? '' : data.grade,
             maxgrade: this.config.maxgrade,
+            hasgrade: !this.config.hasrubric && this.config.maxgrade > 0,
             ai: this.config.ai,
             canshare: this.config.canshare,
             sitecomments: this.config.sitecomments,
@@ -300,10 +329,11 @@ class Workspace {
     }
 
     /**
-     * @returns {String} localStorage key of the open student.
+     * @param {Number} userid
+     * @returns {String} localStorage key of a student.
      */
-    draftKey() {
-        return `local_gradeflow_draft_${this.config.cmid}_${this.current.userid}`;
+    draftKey(userid) {
+        return draftKey(this.config.cmid, userid);
     }
 
     /**
@@ -323,25 +353,42 @@ class Workspace {
 
     /**
      * Keep unsaved work in the browser so a reload or a slip of J/K loses nothing.
+     *
+     * @param {Object} student The learner the work belongs to.
+     * @param {Object} state Form state.
      */
-    storeDraft() {
+    storeDraft(student = this.current, state = this.formState()) {
         try {
-            window.localStorage.setItem(this.draftKey(), JSON.stringify({...this.formState(), time: Date.now()}));
+            const draft = JSON.stringify({
+                levels: state.levels, grade: state.grade, feedback: state.feedback, time: Date.now(),
+                gradetime: student.gradetime,
+            });
+            keep(this.draftKey(student.userid), draft);
+            window.localStorage.setItem(this.draftKey(student.userid), draft);
         } catch (e) {
             // Private windows refuse writes; drafts are a convenience only.
         }
     }
 
     /**
-     * Restore a draft newer than the saved submission state.
+     * Unsaved work of a student in this browser.
+     *
+     * @param {Number} userid
+     * @returns {Object|null}
+     */
+    readDraft(userid) {
+        try {
+            return JSON.parse(window.localStorage.getItem(this.draftKey(userid)) || 'null');
+        } catch (e) {
+            return null;
+        }
+    }
+
+    /**
+     * Restore unsaved work, and say so when the grade was changed since then.
      */
     restoreDraft() {
-        let draft = null;
-        try {
-            draft = JSON.parse(window.localStorage.getItem(this.draftKey()) || 'null');
-        } catch (e) {
-            draft = null;
-        }
+        const draft = this.readDraft(this.current.userid);
         if (!draft) {
             return;
         }
@@ -357,15 +404,20 @@ class Workspace {
             grade.value = draft.grade;
         }
         form.querySelector('[name=feedback]').value = draft.feedback || '';
-        this.region('saved').textContent = this.str.draftrestored;
+        const outdated = draft.gradetime === undefined ? draft.time / 1000 < this.current.gradetime
+            : draft.gradetime !== this.current.gradetime;
+        this.region('saved').textContent = outdated ? this.str.draftoutdated : this.str.draftrestored;
     }
 
     /**
-     * Discard the browser draft of the open student.
+     * Discard the browser draft of a student.
+     *
+     * @param {Number} userid
      */
-    clearDraft() {
+    clearDraft(userid) {
+        forget(this.draftKey(userid));
         try {
-            window.localStorage.removeItem(this.draftKey());
+            window.localStorage.removeItem(this.draftKey(userid));
         } catch (e) {
             // Nothing stored.
         }
@@ -419,42 +471,63 @@ class Workspace {
                 valid = false;
             }
         }
-        if (!valid) {
+        if (!valid || this.saving) {
             return;
         }
+        // The grader may open somebody else before the answer comes.
+        const student = this.current;
+        const index = this.index;
+        this.saving = true;
         const pending = new Pending('local_gradeflow/save');
         const button = form.querySelector('[data-action="lgf-save"]');
         button.disabled = true;
         try {
             const result = await call('local_gradeflow_save_grade', {
                 cmid: this.config.cmid,
-                userid: this.current.userid,
+                userid: student.userid,
                 grade: state.grade,
                 levels: JSON.stringify(state.levels),
                 feedback: state.feedback,
+                gradetime: student.gradetime,
             });
-            this.clearDraft();
-            this.cache.delete(this.current.userid);
-            this.students[this.index].graded = result.graded;
+            this.clearDraft(student.userid);
+            this.cache.delete(student.userid);
+            student.gradetime = result.gradetime;
+            this.students[index].graded = result.graded;
             this.renderCohort();
             this.highlightCohort();
             this.updateProgress(result.gradedcount, result.total);
             // A toast prints HTML, and the name of the learner is text.
             const safe = document.createElement('div');
-            safe.textContent = this.str.savedgrade.replace('{$a}', () => this.current.label);
+            safe.textContent = this.str.savedgrade.replace('{$a}', () => student.label);
             addToast(safe.innerHTML);
+            if (this.wanted !== index) {
+                return;
+            }
             this.region('saved').textContent = this.str.saved;
             if (this.prefs.autoadvance) {
-                const next = this.students.findIndex((s, i) => i > this.index && !s.graded);
+                const next = this.students.findIndex((s, i) => i > index && this.isOpen(s));
                 if (next >= 0) {
                     await this.open(next);
-                } else if (this.students.every(s => s.graded || !s.submitted)) {
+                } else if (!this.students.some(s => this.isOpen(s))) {
                     addToast(this.str.allgraded);
                 }
             }
         } catch (e) {
-            Notification.exception(e);
+            this.storeDraft(student, state);
+            if (e.errorcode === 'error:gradechanged') {
+                // Saving again replaces the other grade, now that the grader knows about it.
+                this.cache.delete(student.userid);
+                student.gradetime = (await this.fetch(student.userid).catch(() => student)).gradetime;
+                // An alert prints HTML, and the message holds the name of a person.
+                const safe = document.createElement('div');
+                safe.textContent = e.message;
+                Notification.alert(this.str.notsaved, safe.innerHTML);
+            } else {
+                Notification.exception(e);
+            }
         } finally {
+            this.saving = false;
             button.disabled = false;
             pending.resolve();
         }
@@ -506,6 +579,12 @@ class Workspace {
      * @returns {Promise}
      */
     async draft() {
+        if (this.drafting) {
+            return;
+        }
+        this.drafting = true;
+        // An answer can take minutes. It must reach the learner it was written for.
+        const student = this.current;
         const pending = new Pending('local_gradeflow/draft');
         const state = this.formState();
         const out = this.region('draftstate');
@@ -516,14 +595,24 @@ class Workspace {
                 cmid: this.config.cmid, userid: this.current.userid, levels: JSON.stringify(state.levels), notes,
                 snippets: JSON.stringify([]),
             });
-            const field = this.region('gradeform').querySelector('[name=feedback]');
-            field.value = field.value.trim() ? field.value.trim() + '\n\n' + result.text : result.text;
-            out.textContent = this.str.drafted;
-            this.storeDraft();
+            const join = (text) => (text.trim() ? text.trim() + '\n\n' + result.text : result.text);
+            if (this.current.userid === student.userid) {
+                const field = this.region('gradeform').querySelector('[name=feedback]');
+                field.value = join(field.value);
+                this.region('draftstate').textContent = this.str.drafted;
+                this.storeDraft();
+            } else {
+                const kept = this.readDraft(student.userid) || state;
+                this.storeDraft(student, {...kept, feedback: join(kept.feedback || '')});
+                const safe = document.createElement('div');
+                safe.textContent = this.str.draftedother.replace('{$a}', () => student.label);
+                addToast(safe.innerHTML);
+            }
         } catch (e) {
-            out.textContent = '';
+            this.region('draftstate').textContent = '';
             Notification.exception(e);
         } finally {
+            this.drafting = false;
             pending.resolve();
         }
     }
@@ -531,11 +620,16 @@ class Workspace {
     /**
      * Re-render the notes list after a change.
      *
+     * @param {Object} student The learner the notes belong to.
      * @param {Array} notes
      */
-    async refreshNotes(notes) {
+    async refreshNotes(student, notes) {
+        student.notes = notes;
+        if (this.current.userid !== student.userid) {
+            this.cache.delete(student.userid);
+            return;
+        }
         this.current.notes = notes;
-        this.cache.set(this.current.userid, Promise.resolve(this.current));
         const state = this.formState();
         const fileindex = Math.max(0, [...this.root.querySelectorAll('[data-action="lgf-file"]')]
             .findIndex(b => b.getAttribute('aria-pressed') === 'true'));
@@ -560,13 +654,14 @@ class Workspace {
             input.focus();
             return;
         }
+        const student = this.current;
         const pageinput = this.region('page');
         const page = pageinput ? parseInt(pageinput.value, 10) || 0 : 0;
         try {
-            const result = await call('local_gradeflow_save_note', {cmid: this.config.cmid, userid: this.current.userid,
+            const result = await call('local_gradeflow_save_note', {cmid: this.config.cmid, userid: student.userid,
                 page, type: this.region('notetype').value, text});
             input.value = '';
-            await this.refreshNotes(result.notes);
+            await this.refreshNotes(student, result.notes);
             addToast(this.str.noteadded);
         } catch (e) {
             Notification.exception(e);
@@ -630,9 +725,9 @@ class Workspace {
             } else if (action === 'lgf-open') {
                 this.open(parseInt(target.dataset.index, 10));
             } else if (action === 'lgf-next') {
-                this.open(this.index + 1);
+                this.open(this.wanted + 1);
             } else if (action === 'lgf-prev') {
-                this.open(this.index - 1);
+                this.open(this.wanted - 1);
             } else if (action === 'lgf-file') {
                 this.switchFile(parseInt(target.dataset.index, 10));
             } else if (action === 'lgf-insert') {
@@ -708,10 +803,10 @@ class Workspace {
         }
         if (e.key === 'j' || e.key === 'J') {
             e.preventDefault();
-            this.open(this.index + 1);
+            this.open(this.wanted + 1);
         } else if (e.key === 'k' || e.key === 'K') {
             e.preventDefault();
-            this.open(this.index - 1);
+            this.open(this.wanted - 1);
         } else if (e.key === ']') {
             e.preventDefault();
             this.moveCriterion(1);
@@ -760,9 +855,10 @@ class Workspace {
      * @param {Number} id
      */
     async deleteNote(id) {
+        const student = this.current;
         try {
             await call('local_gradeflow_delete_note', {cmid: this.config.cmid, id});
-            await this.refreshNotes(this.current.notes.filter(n => n.id !== id));
+            await this.refreshNotes(student, student.notes.filter(n => n.id !== id));
             addToast(this.str.notedeleted);
         } catch (e) {
             Notification.exception(e);
@@ -841,6 +937,8 @@ export const init = async() => {
         STRINGS.forEach((key, i) => {
             str[key] = values[i];
         });
+        // A browser that never answers does not hold up the page.
+        await Promise.race([recover(), new Promise(resolve => window.setTimeout(resolve, 2000))]);
         await new Workspace(root, str).start();
     } catch (e) {
         Notification.exception(e);

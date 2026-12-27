@@ -56,11 +56,11 @@ class compute_task extends \core\task\scheduled_task {
         }
         $start = microtime(true);
         $since = time() - 30 * DAYSECS;
-        // Only courses that are visible and had activity recently; old courses keep their last scores.
+        // Only courses that are visible, have started and had activity recently; old courses keep their last scores.
         $courseids = $DB->get_fieldset_sql("SELECT DISTINCT d.courseid
                                               FROM {local_pulseboard_daily} d
-                                              JOIN {course} c ON c.id = d.courseid AND c.visible = 1
-                                             WHERE d.daystart >= ?", [$since]);
+                                              JOIN {course} c ON c.id = d.courseid AND c.visible = 1 AND c.startdate <= ?
+                                             WHERE d.daystart >= ?", [time(), $since]);
         $students = 0;
         $alerts = 0;
         foreach ($courseids as $courseid) {
@@ -75,6 +75,10 @@ class compute_task extends \core\task\scheduled_task {
                 \cache::make('local_pulseboard', 'course_heatmaps')->delete($courseid);
             } catch (\Throwable $e) {
                 mtrace("Course $courseid failed: " . $e->getMessage());
+                if ($DB->is_transaction_started()) {
+                    // An open transaction would stop all courses that follow.
+                    $DB->force_transaction_rollback();
+                }
             }
         }
         \cache::make('local_pulseboard', 'department_rollups')->purge();

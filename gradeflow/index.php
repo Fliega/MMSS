@@ -71,6 +71,8 @@ if ($cms) {
     foreach ($cms as $instance => $cm) {
         $s = $counts[$instance]['submitted'];
         $g = $counts[$instance]['graded'];
+        // Grades without a submission do not make the pile of submissions smaller.
+        $pending = $counts[$instance]['pending'];
         $rows[] = [
             'name' => $cm->get_formatted_name(['escape' => false]),
             'url' => (new moodle_url('/local/gradeflow/grade.php', ['cmid' => $cm->id]))->out(false),
@@ -78,8 +80,8 @@ if ($cms) {
                 ? (new moodle_url('/local/gradeflow/calibration.php', ['cmid' => $cm->id]))->out(false) : null,
             'submitted' => $s,
             'graded' => $g,
-            'pending' => max(0, $s - $g),
-            'percent' => $s ? min(100, (int)round($g / $s * 100)) : 0,
+            'pending' => $pending,
+            'percent' => $s ? (int)round(($s - $pending) / $s * 100) : 0,
             'rubric' => isset($rubrics[$instance]),
         ];
     }

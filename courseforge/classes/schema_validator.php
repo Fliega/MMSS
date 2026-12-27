@@ -71,7 +71,12 @@ final class schema_validator {
         } else if (($start = strpos($raw, '{')) !== false && ($end = strrpos($raw, '}')) !== false) {
             $raw = substr($raw, $start, $end - $start + 1);
         }
-        $data = json_decode($raw, true);
+        $data = json_decode($raw, true, 512, JSON_INVALID_UTF8_SUBSTITUTE);
+        if (!is_array($data)) {
+            // Models often write line breaks inside texts and a comma after the last item.
+            $raw = preg_replace('/,(\s*[}\]])/', '$1', preg_replace('/[\x00-\x1F]+/', ' ', $raw));
+            $data = json_decode($raw, true, 512, JSON_INVALID_UTF8_SUBSTITUTE);
+        }
         if (!is_array($data)) {
             throw new \moodle_exception('error:invalidjson', 'local_courseforge');
         }
@@ -82,17 +87,22 @@ final class schema_validator {
      * Validate a full blueprint.
      *
      * @param array $data Decoded document.
+     * @param string[]|null $dropped Null for a strict check. An array collects the problems instead, and the items with a
+     *     problem are left out: one odd item in the answer of a model must not cost the whole answer.
      * @return array Normalised blueprint.
      * @throws \moodle_exception With a message naming the first problem found.
      */
-    public static function validate_blueprint(array $data): array {
+    public static function validate_blueprint(array $data, ?array &$dropped = null): array {
         $out = ['title' => self::text($data['title'] ?? '', 255), 'sections' => []];
         $sections = $data['sections'] ?? null;
         if (!is_array($sections) || !$sections) {
             throw new \moodle_exception('error:nosections', 'local_courseforge');
         }
         foreach (array_slice(array_values($sections), 0, self::MAXSECTIONS) as $i => $section) {
-            $out['sections'][] = self::validate_section(is_array($section) ? $section : [], $i + 1);
+            $out['sections'][] = self::validate_section(is_array($section) ? $section : [], $i + 1, $dropped);
+        }
+        if ($dropped && !self::count_items($out)['activities'] && !self::count_items($out)['questions']) {
+            throw new \moodle_exception('error:nothingusable', 'local_courseforge', '', reset($dropped));
         }
         return $out;
     }
@@ -102,10 +112,14 @@ final class schema_validator {
      *
      * @param array $section
      * @param int $number Position used in messages.
+     * @param string[]|null $dropped See validate_blueprint().
      * @return array
      */
-    public static function validate_section(array $section, int $number): array {
+    public static function validate_section(array $section, int $number, ?array &$dropped = null): array {
         $title = self::text($section['title'] ?? '', 255);
+        if ($title === '' && $dropped !== null) {
+            $title = get_string('section') . ' ' . $number;
+        }
         if ($title === '') {
             throw new \moodle_exception('error:sectiontitle', 'local_courseforge', '', $number);
         }
@@ -117,15 +131,50 @@ final class schema_validator {
         ];
         foreach (array_slice(array_values((array)($section['activities'] ?? [])), 0, self::MAXITEMS) as $activity) {
             if (is_array($activity)) {
-                $out['activities'][] = self::validate_activity($activity, $title);
+                $out['activities'][] = self::keep(fn() => self::validate_activity($activity, $title), $dropped)
+                    ?? self::without_rubric($activity, $title);
             }
         }
         foreach (array_slice(array_values((array)($section['questions'] ?? [])), 0, self::MAXITEMS) as $question) {
             if (is_array($question)) {
-                $out['questions'][] = self::validate_question($question, $title);
+                $out['questions'][] = self::keep(fn() => self::validate_question($question, $title), $dropped);
             }
         }
+        $out['activities'] = array_values(array_filter($out['activities']));
+        $out['questions'] = array_values(array_filter($out['questions']));
         return $out;
+    }
+
+    /**
+     * Runs a check. When problems are collected, a failed check gives null instead of an exception.
+     *
+     * @param callable $check
+     * @param string[]|null $dropped See validate_blueprint().
+     * @return array|null
+     */
+    private static function keep(callable $check, ?array &$dropped): ?array {
+        try {
+            return $check();
+        } catch (\moodle_exception $e) {
+            if ($dropped === null) {
+                throw $e;
+            }
+            $dropped[] = $e->getMessage();
+            return null;
+        }
+    }
+
+    /**
+     * An assignment whose rubric cannot be used is still useful without it.
+     *
+     * @param array $activity
+     * @param string $where Section title for messages.
+     * @return array|null
+     */
+    private static function without_rubric(array $activity, string $where): ?array {
+        $ignored = [];
+        return empty($activity['rubric']) ? null
+            : self::keep(fn() => self::validate_activity(['rubric' => []] + $activity, $where), $ignored);
     }
 
     /**
@@ -136,7 +185,7 @@ final class schema_validator {
      * @return array
      */
     public static function validate_activity(array $a, string $where): array {
-        $type = (string)($a['type'] ?? '');
+        $type = \core_text::strtolower(self::text($a['type'] ?? '', 50));
         $name = self::text($a['name'] ?? '', 255);
         if (!in_array($type, self::ACTIVITYTYPES, true)) {
             throw new \moodle_exception('error:activitytype', 'local_courseforge', '', (object)['name' => $name,
@@ -208,18 +257,18 @@ final class schema_validator {
      * @return array
      */
     public static function validate_question(array $q, string $where): array {
-        $qtype = (string)($q['qtype'] ?? '');
+        $qtype = \core_text::strtolower(self::text($q['qtype'] ?? '', 50));
         $text = self::html($q['questiontext'] ?? '');
         if (!in_array($qtype, self::QTYPES, true)) {
             throw new \moodle_exception('error:qtype', 'local_courseforge', '', (object)['qtype' => s($qtype),
                 'section' => $where]);
         }
-        if (trim(strip_tags($text)) === '') {
+        if (self::text($text, 1) === '') {
             throw new \moodle_exception('error:questiontext', 'local_courseforge', '', $where);
         }
         $name = self::text($q['name'] ?? '', 255);
         if ($name === '') {
-            $name = shorten_text(trim(strip_tags($text)), 60);
+            $name = shorten_text(trim(html_to_text($text, 0, false)), 60);
         }
         $out = [
             'qtype' => $qtype,
@@ -271,7 +320,7 @@ final class schema_validator {
         $out = [];
         foreach (array_slice(array_values($answers), 0, 10) as $a) {
             $text = $html ? self::html($a['text'] ?? '') : self::text($a['text'] ?? '', 255);
-            if (trim(strip_tags($text)) === '') {
+            if (trim($html ? html_to_text($text, 0, false) : $text) === '') {
                 continue;
             }
             $fraction = (float)($a['fraction'] ?? 0);
@@ -331,8 +380,9 @@ final class schema_validator {
      */
     public static function html($value): string {
         $value = is_scalar($value) ? (string)$value : '';
-        if ($value !== '' && $value === strip_tags($value)) {
-            // Plain text: keep paragraphs.
+        if ($value !== '' && !preg_match('~</?[a-z][^<>]*>|<!~i', $value)) {
+            // Plain text: keep paragraphs, and comparisons such as "p<0.05".
+            $value = html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
             $value = '<p>' . implode('</p><p>', array_map('s', preg_split('/\n\s*\n/', trim($value)))) . '</p>';
         }
         return trim(clean_text($value, FORMAT_HTML));

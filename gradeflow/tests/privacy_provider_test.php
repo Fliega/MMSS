@@ -75,8 +75,15 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $userdata = writer::with_context(\context_user::instance($s->teacher->id))->get_data($sub);
         $this->assertSame('neutral', $userdata->preferences['aitone']);
 
+        $site = $DB->get_record('local_gradeflow_comments', ['scope' => 'personal']);
+        $site->scope = 'site';
+        $DB->insert_record('local_gradeflow_comments', $site);
         provider::delete_data_for_user($list);
-        $this->assertSame(0, $DB->count_records('local_gradeflow_comments'));
+        // Shared snippets stay for the colleagues and lose their author, as after the deletion of the account.
+        $this->assertSame(
+            ['course' => '0', 'site' => '0'],
+            array_map('strval', $DB->get_records_menu('local_gradeflow_comments', null, 'scope', 'scope, userid'))
+        );
         $this->assertSame(0, $DB->count_records('local_gradeflow_prefs'));
         // The note stays for the student and loses its author.
         $this->assertSame(0, (int)$DB->get_field('local_gradeflow_annotations', 'graderid', []));
@@ -99,5 +106,32 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $this->assertSame(0, $DB->count_records('local_gradeflow_annotations'));
         provider::delete_data_for_all_users_in_context(\context_course::instance($s->course->id));
         $this->assertSame(1, $DB->count_records('local_gradeflow_comments'));
+    }
+
+    /**
+     * A deletion request leaves the same snippets behind as the deletion of the account, whichever way it arrives.
+     */
+    public function test_same_as_deleted_account(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $s = $this->setup_data();
+        $coursecontext = \context_course::instance($s->course->id);
+        $usercontext = \context_user::instance($s->teacher->id);
+        $left = fn(): array => $DB->get_records_menu('local_gradeflow_comments', null, 'scope', 'scope, userid');
+        $rows = $DB->get_records('local_gradeflow_comments');
+
+        foreach ([$coursecontext, $usercontext] as $context) {
+            provider::delete_data_for_users(new approved_userlist($context, 'local_gradeflow', [(int)$s->teacher->id]));
+        }
+        $request = $left();
+
+        $DB->delete_records('local_gradeflow_comments');
+        $DB->insert_records('local_gradeflow_comments', array_map(function ($row) {
+            unset($row->id);
+            return $row;
+        }, $rows));
+        delete_user($s->teacher);
+        $this->assertEquals(['course' => 0], $left());
+        $this->assertEquals($left(), $request);
     }
 }

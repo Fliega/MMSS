@@ -60,12 +60,45 @@ final class nudge_service {
         $cooldown = $configured === false ? 7 : (int)$configured;
         $since = time() - $cooldown * DAYSECS;
         $course = get_course($courseid);
+        // One after the other, so that two teachers who press the button at once do not both reach a student.
+        $lock = \core\lock\lock_config::get_lock_factory('local_pulseboard')->get_lock('nudge' . $courseid, 30);
+        if (!$lock) {
+            throw new \moodle_exception('error:busy', 'local_pulseboard');
+        }
+        try {
+            return self::deliver($course, $context, $students, $userids, $text, $cooldown > 0 ? $since : null);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * Send the messages to those who got none lately.
+     *
+     * @param \stdClass $course
+     * @param \context_course $context
+     * @param int[] $students Number on the page => user id.
+     * @param int[] $refs Numbers of the chosen students.
+     * @param string $text
+     * @param int|null $since Start of the cool-down period, null without one.
+     * @return array{sent: int[], skipped: int[]}
+     */
+    private static function deliver(
+        \stdClass $course,
+        \context_course $context,
+        array $students,
+        array $refs,
+        string $text,
+        ?int $since
+    ): array {
+        global $DB, $USER;
+        $courseid = (int)$course->id;
         $coursename = format_string($course->fullname, true, ['context' => $context, 'escape' => false]);
         $result = ['sent' => [], 'skipped' => []];
-        foreach (array_unique(array_map('intval', $userids)) as $ref) {
+        foreach (array_unique(array_map('intval', $refs)) as $ref) {
             $userid = $students[$ref] ?? 0;
             if (
-                !$userid || ($cooldown > 0 && $DB->record_exists_select(
+                !$userid || ($since !== null && $DB->record_exists_select(
                     'local_pulseboard_nudges',
                     'courseid = ? AND userid = ? AND timecreated > ?',
                     [$courseid, $userid, $since]

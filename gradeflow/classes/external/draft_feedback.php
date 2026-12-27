@@ -75,6 +75,8 @@ class draft_feedback extends external_api {
         if (!is_array($levels) || !is_array($snippets)) {
             throw new \invalid_parameter_exception('levels and snippets must be JSON');
         }
+        // The model can take minutes. Other pages of this person must not wait for it.
+        \core\session\manager::write_close();
         $snippets = array_slice(array_values(array_filter($snippets, 'is_string')), 0, 20);
         $text = \local_gradeflow\ai_feedback_drafter::draft(
             $assignment,

@@ -27,6 +27,10 @@ namespace local_courseforge;
 
 use local_courseforge\local\mutex;
 
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/fixtures/ai_stand_in.php');
+
 /**
  * Locking of AI calls and forge runs.
  *
@@ -35,6 +39,8 @@ use local_courseforge\local\mutex;
  * @covers     \local_courseforge\ai_orchestrator
  */
 final class mutex_test extends \advanced_testcase {
+    use ai_stand_in;
+
     /**
      * Use database locks: unlike advisory locks they also exclude a second request on the same connection.
      */
@@ -89,26 +95,16 @@ final class mutex_test extends \advanced_testcase {
      */
     public function test_ai_call_is_exclusive(): void {
         global $DB;
-        if ((new \ReflectionMethod(\core_ai\manager::class, 'is_action_available'))->isStatic()) {
-            $this->markTestSkipped('Moodle 4.5 has static AI manager methods that cannot be mocked.');
-        }
         $course = $this->getDataGenerator()->create_course();
         $context = \context_course::instance($course->id);
         $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
         $this->setUser($teacher);
         $key = 'ai' . $teacher->id;
         $free = null;
-        $response = new \core_ai\aiactions\responses\response_generate_text(success: true);
-        $response->set_response_data(['generatedcontent' => 'Text', 'prompttokens' => 10, 'completiontokens' => 5]);
-        $manager = $this->createMock(\core_ai\manager::class);
-        $manager->method('is_action_available')->willReturn(true);
-        $manager->method('get_providers_for_actions')->willReturn([]);
-        $manager->method('process_action')->willReturnCallback(function () use (&$free, $key, $response) {
+        $this->answer_ai(function () use (&$free, $key) {
             $free = $this->is_free($key);
-            return $response;
-        });
-        \core\di::set(\core_ai\manager::class, $manager);
-        \core_ai\manager::user_policy_accepted((int)$teacher->id, $context->id);
+            return 'Text';
+        }, (int)$teacher->id, $context);
 
         $this->assertSame('Text', ai_orchestrator::generate($context, (int)$teacher->id, 'System', 'Source')['text']);
         $this->assertFalse($free);

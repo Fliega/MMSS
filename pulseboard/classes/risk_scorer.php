@@ -31,17 +31,19 @@ global $CFG;
 require_once($CFG->libdir . '/gradelib.php');
 
 use local_pulseboard\event\risk_computed;
+use local_pulseboard\local\milestones;
 
 /**
  * Scores each active student of a course from 0 (no concern) to 100 with four signals whose points
  * are stored and shown, so a teacher can see why a student is on the watchlist:
  *
  * - recency (default 35): days since the student last opened the course, compared with the cohort
- *   median; no points up to the median (at least 3 days), all points 11 days beyond it;
+ *   median; no points up to the median (at least 3 days), all points 11 days beyond it. For a student
+ *   who never opened it, the days since the start of the course or of the enrolment;
  * - engagement (default 25): actions in the last 14 days compared with the 14 days before;
- *   a drop of 100 % gives all points;
+ *   a drop of 100 % gives all points. Students in their first 14 days have nothing to compare with;
  * - milestones (default 25): share of assignments, quizzes and activities with an expected
- *   completion date due in the last 60 days that the student has not done;
+ *   completion date due in the last 60 days that the student has not done, see local\milestones;
  * - grades (default 15): course total below the pass mark (default 60 %).
  *
  * The weights are settings. There is no model training and no data leaves the site.
@@ -125,78 +127,6 @@ final class risk_scorer {
     }
 
     /**
-     * Overdue milestones per student: items due in the window and the students who completed each.
-     *
-     * @param int $courseid
-     * @param int[] $userids
-     * @param int $now
-     * @return array{due: int, done: array<int, int>}
-     */
-    public static function milestones(int $courseid, array $userids, int $now): array {
-        global $DB;
-        $from = $now - 60 * DAYSECS;
-        [$insql, $inparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
-        $done = [];
-        $count = function (string $sql, array $params) use (&$done): void {
-            global $DB;
-            $rs = $DB->get_recordset_sql($sql, $params);
-            foreach ($rs as $r) {
-                $done[(int)$r->userid] = ($done[(int)$r->userid] ?? 0) + (int)$r->items;
-            }
-            $rs->close();
-        };
-
-        // Assignments that accept submissions: an enabled submission plugin other than comments.
-        $assigns = $DB->get_fieldset_sql(
-            "SELECT a.id
-                                            FROM {assign} a
-                                           WHERE a.course = :courseid AND a.duedate > :from AND a.duedate < :now
-                                                 AND EXISTS (SELECT 1 FROM {assign_plugin_config} pc
-                                                              WHERE pc.assignment = a.id AND pc.subtype = 'assignsubmission'
-                                                                    AND pc.plugin <> 'comments' AND pc.name = 'enabled'
-                                                                    AND pc.value = '1')",
-            ['courseid' => $courseid, 'from' => $from, 'now' => $now]
-        );
-        if ($assigns) {
-            [$asql, $aparams] = $DB->get_in_or_equal($assigns, SQL_PARAMS_NAMED, 'a');
-            $count("SELECT userid, COUNT(DISTINCT assignment) AS items
-                      FROM {assign_submission}
-                     WHERE assignment $asql AND latest = 1 AND status = 'submitted' AND userid $insql
-                  GROUP BY userid", $aparams + $inparams);
-        }
-        $quizzes = $DB->get_fieldset_select(
-            'quiz',
-            'id',
-            'course = ? AND timeclose > ? AND timeclose < ?',
-            [$courseid, $from, $now]
-        );
-        if ($quizzes) {
-            [$qsql, $qparams] = $DB->get_in_or_equal($quizzes, SQL_PARAMS_NAMED, 'q');
-            $count("SELECT userid, COUNT(DISTINCT quiz) AS items
-                      FROM {quiz_attempts}
-                     WHERE quiz $qsql AND state = 'finished' AND preview = 0 AND userid $insql
-                  GROUP BY userid", $qparams + $inparams);
-        }
-        // Other activities with an expected completion date (assignments and quizzes are counted above).
-        $cms = $DB->get_fieldset_sql(
-            "SELECT cm.id
-                                        FROM {course_modules} cm
-                                        JOIN {modules} m ON m.id = cm.module AND m.name NOT IN ('assign', 'quiz')
-                                       WHERE cm.course = :courseid AND cm.completion > 0 AND cm.deletioninprogress = 0
-                                             AND cm.completionexpected > :from AND cm.completionexpected < :now",
-            ['courseid' => $courseid, 'from' => $from, 'now' => $now]
-        );
-        if ($cms) {
-            [$csql, $cparams] = $DB->get_in_or_equal($cms, SQL_PARAMS_NAMED, 'c');
-            $count("SELECT userid, COUNT(DISTINCT coursemoduleid) AS items
-                      FROM {course_modules_completion}
-                     WHERE coursemoduleid $csql AND completionstate IN (1, 2) AND userid $insql
-                  GROUP BY userid", $cparams + $inparams);
-        }
-        return ['due' => count($assigns) + count($quizzes) + count($cms), 'done' => $done];
-    }
-
-    /**
      * Compute and store the scores of a course.
      *
      * @param int $courseid
@@ -251,9 +181,10 @@ final class risk_scorer {
                                                    FROM {grade_grades}
                                                   WHERE itemid = :itemid AND finalgrade IS NOT NULL AND userid $insql", $params);
         }
+        $joined = self::joined($courseid, $userids);
         $pass = (float)(get_config('local_pulseboard', 'passpercent') ?: 60) / 100;
 
-        $milestones = self::milestones($courseid, $userids, $now);
+        $milestones = (new milestones($courseid, $userids, $now))->count();
 
         $previous = $DB->get_records_menu('local_pulseboard_risk', ['courseid' => $courseid], '', 'userid, band');
         $existing = $DB->get_records_menu('local_pulseboard_risk', ['courseid' => $courseid], '', 'userid, id');
@@ -261,7 +192,8 @@ final class risk_scorer {
         foreach ($userids as $userid) {
             $factors = [];
             $days = $idle[$userid];
-            $recency = $days === null ? 1 : max(0, min(1, ($days - $grace) / 11));
+            $waiting = max(0, floor(($now - ($joined[$userid] ?? 0)) / DAYSECS));
+            $recency = max(0, min(1, (($days ?? $waiting) - $grace) / 11));
             $factors['recency'] = ['points' => $weights['recency'] * $recency, 'value' => $days, 'median' => $grace];
 
             $v = $velocity[$userid] ?? ['recent' => 0, 'prior' => 0];
@@ -269,14 +201,14 @@ final class risk_scorer {
                 $drop = max(0, min(1, ($v['prior'] - $v['recent']) / $v['prior']));
                 $delta = (int)round(($v['recent'] - $v['prior']) / $v['prior'] * 100);
             } else {
-                // Nothing to compare with: no activity at all counts as a full drop.
-                $drop = $v['recent'] > 0 ? 0 : 1;
+                // Nothing to compare with: no activity at all counts as a full drop, except for a new student.
+                $drop = $v['recent'] > 0 || $waiting < 14 ? 0 : 1;
                 $delta = null;
             }
             $factors['engagement'] = ['points' => $weights['engagement'] * $drop, 'value' => $delta,
                 'recent' => $v['recent'], 'prior' => $v['prior']];
 
-            $due = $milestones['due'];
+            $due = $milestones['due'] - ($milestones['excused'][$userid] ?? 0);
             $missing = max(0, $due - (int)($milestones['done'][$userid] ?? 0));
             $factors['milestones'] = ['points' => $due ? $weights['milestones'] * $missing / $due : 0,
                 'value' => $missing, 'due' => $due];
@@ -322,6 +254,26 @@ final class risk_scorer {
 
         risk_computed::fire($context, null, ['students' => $result['students'], 'high' => $result['high']]);
         return $result;
+    }
+
+    /**
+     * Since when students take part: the start of the course or of the enrolment, whichever is later.
+     *
+     * @param int $courseid
+     * @param int[] $userids
+     * @return array<int, int>
+     */
+    private static function joined(int $courseid, array $userids): array {
+        global $DB;
+        $start = (int)get_course($courseid)->startdate;
+        [$insql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
+        $first = $DB->get_records_sql_menu("SELECT ue.userid, MIN(CASE WHEN ue.timestart > 0 THEN ue.timestart
+                                                                       ELSE ue.timecreated END) AS firsttime
+                                              FROM {user_enrolments} ue
+                                              JOIN {enrol} e ON e.id = ue.enrolid
+                                             WHERE e.courseid = :courseid AND ue.userid $insql
+                                          GROUP BY ue.userid", $params + ['courseid' => $courseid]);
+        return array_map(static fn($time) => max($start, (int)$time), $first);
     }
 
     /**

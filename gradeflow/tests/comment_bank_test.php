@@ -76,6 +76,24 @@ final class comment_bank_test extends \advanced_testcase {
     }
 
     /**
+     * Notes go with the submissions when a course is reset, and stay otherwise.
+     */
+    public function test_course_reset(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/course/lib.php');
+        $this->resetAfterTest();
+        $s = $this->getDataGenerator()->get_plugin_generator('local_gradeflow')->create_scenario(false);
+        $this->setUser($s->teacher);
+        annotation_manager::create(new assignment((int)$s->cm->id), (int)$s->students[0]->id, 1, 'issue', 'Check n<30');
+        $this->setAdminUser();
+        $data = ['courseid' => $s->course->id, 'id' => $s->course->id];
+        reset_course_userdata((object)$data);
+        $this->assertSame(1, $DB->count_records('local_gradeflow_annotations'));
+        reset_course_userdata((object)($data + ['reset_assign_submissions' => 1]));
+        $this->assertSame(0, $DB->count_records('local_gradeflow_annotations'));
+    }
+
+    /**
      * Deleting users and activities removes their data.
      */
     public function test_cleanup_observers(): void {
@@ -106,6 +124,38 @@ final class comment_bank_test extends \advanced_testcase {
     }
 
     /**
+     * Core deletes the activities of a course without telling. Notes of other courses stay.
+     */
+    public function test_course_deletion(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator()->get_plugin_generator('local_gradeflow');
+        $courses = [];
+        $cmids = [];
+        foreach (['deleted', 'emptied', 'kept'] as $name) {
+            $s = $generator->create_scenario(false);
+            $this->setUser($s->teacher);
+            annotation_manager::create(new assignment((int)$s->cm->id), (int)$s->students[0]->id, 1, 'issue', 'Check n<30');
+            $courses[$name] = $s->course;
+            $cmids[$name] = (int)$s->cm->id;
+        }
+        $this->setAdminUser();
+        $this->assertSame(3, $DB->count_records('local_gradeflow_annotations'));
+
+        delete_course($courses['deleted'], false);
+        $this->assertEqualsCanonicalizing(
+            [$cmids['emptied'], $cmids['kept']],
+            array_map('intval', $DB->get_fieldset_select('local_gradeflow_annotations', 'cmid', '1 = 1'))
+        );
+        // A restore that replaces the content of a course.
+        remove_course_contents($courses['emptied']->id, false);
+        $this->assertSame([$cmids['kept']], array_map(
+            'intval',
+            $DB->get_fieldset_select('local_gradeflow_annotations', 'cmid', '1 = 1')
+        ));
+    }
+
+    /**
      * The AI prompt never contains the student's name.
      */
     public function test_prompt_has_no_name(): void {
@@ -124,5 +174,25 @@ final class comment_bank_test extends \advanced_testcase {
         $this->assertStringContainsString('Compelling', $prompt);
         $this->assertStringNotContainsString('Lena', $prompt);
         $this->assertStringNotContainsString('Müller', $prompt);
+    }
+
+    /**
+     * Names are taken out as whole words, so other words and the task itself stay as they are.
+     */
+    public function test_prompt_keeps_other_words(): void {
+        $this->resetAfterTest();
+        $prompt = fn(string $first, string $last, string $notes) => ai_feedback_drafter::build_prompt(
+            [],
+            [],
+            $notes,
+            [],
+            'warm',
+            $this->getDataGenerator()->create_user(['firstname' => $first, 'lastname' => $last])
+        );
+        $text = $prompt('Ann', 'Will', "Ann's planning of n<30 is good. Anns plan, ANN. Willing to read.");
+        $this->assertStringContainsString("the student's planning of n<30 is good. the students plan, the student. Willing", $text);
+        $this->assertStringContainsString('at most 180 words', $prompt('Most', 'Words', 'x'));
+        $this->assertStringEndsWith('the student and Limits', $prompt('Li', 'Bo', 'Li and Limits'));
+        $this->assertStringNotContainsString('王', $prompt('小明', '王芳', '王芳写得好'));
     }
 }

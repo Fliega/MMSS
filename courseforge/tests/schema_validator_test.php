@@ -121,4 +121,60 @@ final class schema_validator_test extends \advanced_testcase {
         $this->assertSame('abc', schema_validator::text('abcdef', 3));
         $this->assertSame('', schema_validator::text(['x'], 10));
     }
+
+    /**
+     * Plain text with comparisons keeps every word when it becomes HTML.
+     */
+    public function test_html_keeps_comparisons(): void {
+        $this->assertSame('<p>Small is n&lt;30.</p><p>Then p&lt;0.05</p>', schema_validator::html("Small is n<30.\n\nThen p<0.05"));
+        $this->assertSame('<p>a &lt; b</p>', schema_validator::html('a &lt; b'));
+        $this->assertStringNotContainsString('<script', schema_validator::html('&lt;script&gt;alert(1)&lt;/script&gt;'));
+    }
+
+    /**
+     * Line breaks inside texts and a comma after the last item do not make an answer useless.
+     */
+    public function test_decode_repairs(): void {
+        $this->assertSame(['a' => 'one two', 'b' => [1]], schema_validator::decode("{\"a\": \"one\ntwo\", \"b\": [1,],}"));
+    }
+
+    /**
+     * One odd item in the answer of a model is left out with its reason; an edited document is checked strictly.
+     */
+    public function test_odd_items_are_left_out(): void {
+        $doc = ['title' => 'T', 'sections' => [
+            ['title' => '', 'activities' => [
+                ['type' => 'video', 'name' => 'Watch this', 'content' => 'x'],
+                ['type' => 'Page', 'name' => 'Read this', 'content' => 'x'],
+                ['type' => 'assign', 'name' => 'Write this', 'content' => 'x',
+                    'rubric' => ['criteria' => [['description' => 'C', 'levels' => [['definition' => 'only', 'score' => 1]]]]]],
+            ], 'questions' => [
+                ['qtype' => 'ddwtos', 'questiontext' => 'x'],
+                ['qtype' => 'truefalse', 'questiontext' => 'Is n<30 small?', 'correct' => true],
+            ]],
+        ]];
+        $dropped = [];
+        $valid = schema_validator::validate_blueprint($doc, $dropped);
+        $this->assertCount(3, $dropped);
+        $this->assertSame(['Read this', 'Write this'], array_column($valid['sections'][0]['activities'], 'name'));
+        $this->assertSame([], $valid['sections'][0]['activities'][1]['rubric']['criteria']);
+        $this->assertSame(['Is n<30 small?'], array_column($valid['sections'][0]['questions'], 'name'));
+        // What is kept passes the strict check of the next save.
+        $this->assertSame($valid, schema_validator::validate_blueprint($valid));
+
+        $this->expectException(\moodle_exception::class);
+        schema_validator::validate_blueprint($doc);
+    }
+
+    /**
+     * An answer without one usable item is an error and not an empty blueprint.
+     */
+    public function test_nothing_usable(): void {
+        $dropped = [];
+        $this->expectExceptionMessage('ddwtos');
+        schema_validator::validate_blueprint(
+            ['sections' => [['title' => 'S', 'questions' => [['qtype' => 'ddwtos', 'questiontext' => 'x']]]]],
+            $dropped
+        );
+    }
 }

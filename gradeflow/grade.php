@@ -74,6 +74,11 @@ $PAGE->navbar->add(get_string('workspace', 'local_gradeflow'));
 $PAGE->requires->js_call_amd('local_gradeflow/grader', 'init');
 
 echo $OUTPUT->header();
+if ($reason = $assignment->unsupported()) {
+    $grader = new moodle_url('/mod/assign/view.php', ['id' => $cm->id, 'action' => 'grading']);
+    echo $OUTPUT->notification(get_string($reason, 'local_gradeflow') . ' '
+        . html_writer::link($grader, get_string('coregrading', 'local_gradeflow')), 'warning', false);
+}
 echo $OUTPUT->render_from_template('local_gradeflow/workspace', [
     'name' => $cm->get_formatted_name(['escape' => false]),
     'config' => json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT),

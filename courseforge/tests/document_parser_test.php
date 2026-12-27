@@ -69,8 +69,8 @@ final class document_parser_test extends \advanced_testcase {
      * Text PDFs, compressed or not, give their text per page.
      */
     public function test_pdf(): void {
-        $page1 = "BT /F1 12 Tf 72 712 Td (CRISPR Cas9 basics) Tj ET";
-        $page2 = gzcompress("BT /F1 12 Tf 72 712 Td [(Guide) -200 (RNA)] TJ ET");
+        $page1 = "BT /F1 12 Tf 72 712 Td (CRISPR Cas9 basics) Tj T* (THE PLANET MARS) Tj ET";
+        $page2 = gzcompress("BT /F1 12 Tf 72 712 Td [(G) 20 (ui) -15 (de) -250 (RNA)] TJ ET");
         $pdf = "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
             . "2 0 obj << /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >> endobj\n"
             . "3 0 obj << /Type /Page /Parent 2 0 R /Contents 4 0 R >> endobj\n"
@@ -79,8 +79,8 @@ final class document_parser_test extends \advanced_testcase {
             . "6 0 obj << /Length " . strlen($page2) . " /Filter /FlateDecode >> stream\n" . $page2 . "\nendstream endobj\n"
             . "%%EOF";
         $pages = document_parser::parse_content($pdf, '.pdf');
-        $this->assertSame('CRISPR Cas9 basics', $pages[1]);
-        $this->assertSame('GuideRNA', $pages[2]);
+        $this->assertSame("CRISPR Cas9 basics\nTHE PLANET MARS", $pages[1]);
+        $this->assertSame('Guide RNA', $pages[2]);
         $text = document_parser::to_prompt_text($pages, 1000);
         $this->assertStringContainsString('[p.2]', $text);
     }

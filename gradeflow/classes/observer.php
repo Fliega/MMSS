@@ -58,13 +58,41 @@ final class observer {
     }
 
     /**
-     * Remove course snippets of a deleted course. Notes go with their activities.
+     * Remove notes of the activities that were deleted together with the content of their course.
+     *
+     * @param \core\event\course_content_deleted $event
+     */
+    public static function course_content_deleted(\core\event\course_content_deleted $event): void {
+        global $DB;
+        $DB->delete_records_select('local_gradeflow_annotations', 'cmid NOT IN (SELECT id FROM {course_modules})');
+    }
+
+    /**
+     * Remove course snippets of a deleted course. Notes go with the content of the course.
      *
      * @param \core\event\course_deleted $event
      */
     public static function course_deleted(\core\event\course_deleted $event): void {
         global $DB;
         $DB->delete_records('local_gradeflow_comments', ['courseid' => $event->objectid, 'scope' => 'course']);
+    }
+
+    /**
+     * Remove the notes of a course whose submissions were deleted by a reset.
+     *
+     * @param \core\event\course_reset_ended $event
+     */
+    public static function course_reset(\core\event\course_reset_ended $event): void {
+        global $DB;
+        if (empty($event->other['reset_options']['reset_assign_submissions'])) {
+            return;
+        }
+        $DB->delete_records_select(
+            'local_gradeflow_annotations',
+            "cmid IN (SELECT cm.id FROM {course_modules} cm JOIN {modules} m ON m.id = cm.module
+                       WHERE m.name = 'assign' AND cm.course = ?)",
+            [$event->courseid]
+        );
     }
 
     /**

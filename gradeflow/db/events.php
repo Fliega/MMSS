@@ -35,9 +35,18 @@ $observers = [
         'eventname' => '\core\event\course_module_deleted',
         'callback' => [\local_gradeflow\observer::class, 'course_module_deleted'],
     ],
+    // Core deletes the activities of a course without an event for each of them.
+    [
+        'eventname' => '\core\event\course_content_deleted',
+        'callback' => [\local_gradeflow\observer::class, 'course_content_deleted'],
+    ],
     [
         'eventname' => '\core\event\course_deleted',
         'callback' => [\local_gradeflow\observer::class, 'course_deleted'],
+    ],
+    [
+        'eventname' => '\core\event\course_reset_ended',
+        'callback' => [\local_gradeflow\observer::class, 'course_reset'],
     ],
     [
         'eventname' => '\core\event\user_deleted',

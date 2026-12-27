@@ -25,7 +25,9 @@
 
 namespace local_courseforge;
 
-use core_ai\aiactions\responses\response_generate_text;
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/fixtures/ai_stand_in.php');
 
 #[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\budget_manager::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(\local_courseforge\audit_ledger::class)]
@@ -39,6 +41,8 @@ use core_ai\aiactions\responses\response_generate_text;
  * @covers     \local_courseforge\ai_orchestrator
  */
 final class governance_test extends \advanced_testcase {
+    use ai_stand_in;
+
     /**
      * The ledger chain detects tampering and survives privacy rechaining.
      */
@@ -108,6 +112,26 @@ final class governance_test extends \advanced_testcase {
         $q = $DB->get_record('local_courseforge_quotas', ['roleid' => $roleid]);
         $this->assertEquals(7.5, $q->dailycostcap);
         $this->assertEquals(0, $q->allowexternalai);
+
+        // A typing error keeps the allowance, where 0 would block AI for the whole role.
+        $this->assertSame(0, quota_manager::save([$roleid => '7,5 CHF'], [$roleid => 10], [$roleid => 0]));
+        $this->assertEquals(7.5, $DB->get_field('local_courseforge_quotas', 'dailycostcap', ['roleid' => $roleid]));
+    }
+
+    /**
+     * The guidance of a template keeps comparisons, also after it was opened and saved again.
+     */
+    public function test_template_guidance(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $text = 'Explain why a sample with n<30 is small and what p<0.05 means.';
+        $data = ['name' => 'Statistics', 'category' => '', 'pedagogymodel' => 'bloom', 'systemprompt' => $text,
+            'visibility' => 'private'];
+        \local_courseforge\form\template_form::mock_submit($data);
+        $form = new \local_courseforge\form\template_form(null, ['cansystem' => true]);
+        template_manager::save($form->get_data());
+        $this->assertSame($text, $DB->get_field('local_courseforge_templates', 'systemprompt', ['name' => 'Statistics']));
     }
 
     /**
@@ -122,24 +146,12 @@ final class governance_test extends \advanced_testcase {
         $context = \context_course::instance($course->id);
 
         $doc = $this->getDataGenerator()->get_plugin_generator('local_courseforge')->sample_document();
-        $response = new response_generate_text(success: true);
-        $fence = str_repeat(chr(96), 3);
-        $response->set_response_data(['generatedcontent' => $fence . "json\n" . json_encode($doc) . "\n" . $fence,
-            'prompttokens' => 1200, 'completiontokens' => 800, 'model' => 'test-model']);
-        if ((new \ReflectionMethod(\core_ai\manager::class, 'is_action_available'))->isStatic()) {
-            $this->markTestSkipped('Moodle 4.5 has static AI manager methods that cannot be mocked.');
-        }
-        $manager = $this->createMock(\core_ai\manager::class);
-        $manager->method('is_action_available')->willReturn(true);
-        $manager->method('get_providers_for_actions')->willReturn([]);
-        $manager->expects($this->once())->method('process_action')
-            ->with($this->callback(fn($action) => !str_contains(
-                $action->get_configuration('prompttext'),
-                'lena@example.ch'
-            )))
-            ->willReturn($response);
-        \core\di::set(\core_ai\manager::class, $manager);
-        \core_ai\manager::user_policy_accepted((int)$teacher->id, $context->id);
+        $sent = [];
+        $this->answer_ai(function (string $prompt) use (&$sent, $doc) {
+            $sent[] = $prompt;
+            $fence = str_repeat(chr(96), 3);
+            return $fence . "json\n" . json_encode($doc) . "\n" . $fence;
+        }, (int)$teacher->id, $context);
 
         $bp = $this->getDataGenerator()->get_plugin_generator('local_courseforge')->create_blueprint(
             ['courseid' => $course->id, 'document' => []]
@@ -150,7 +162,11 @@ final class governance_test extends \advanced_testcase {
         $this->assertNotNull(blueprint_manager::document($updated));
         $this->assertCount(1, array_filter($sink->get_events(), fn($e) => $e instanceof event\blueprint_generated));
         $row = $DB->get_record('local_courseforge_audit', ['blueprintid' => $bp->id]);
-        $this->assertSame('test-model', $row->modelname);
+        $this->assertCount(1, $sent);
+        $this->assertStringContainsString('Ask', $sent[0]);
+        $this->assertStringNotContainsString('lena@example.ch', $sent[0]);
+        // The provider of Moodle 4.5 does not report its model.
+        $this->assertContains($row->modelname, ['test-model', null]);
         $this->assertEquals(2000, $row->prompttokens + $row->completiontokens);
     }
 
@@ -174,18 +190,14 @@ final class governance_test extends \advanced_testcase {
     public function test_server_down(): void {
         global $DB;
         $this->resetAfterTest();
-        if ((new \ReflectionMethod(\core_ai\manager::class, 'is_action_available'))->isStatic()) {
-            $this->markTestSkipped('Moodle 4.5 has static AI manager methods that cannot be mocked.');
-        }
         $this->setAdminUser();
         $userid = (int)get_admin()->id;
         $context = \context_system::instance();
-        $manager = $this->createMock(\core_ai\manager::class);
-        $manager->method('is_action_available')->willReturn(true);
-        $manager->method('get_providers_for_actions')->willReturn([]);
-        $manager->method('process_action')->willThrowException(new \RuntimeException('no route to llm.internal.example'));
-        \core\di::set(\core_ai\manager::class, $manager);
-        \core_ai\manager::user_policy_accepted($userid, $context->id);
+        $this->answer_ai(
+            fn() => throw new \RuntimeException('no route to llm.internal.example'),
+            $userid,
+            $context
+        );
         try {
             ai_orchestrator::generate($context, $userid, 'x', 'y');
             $this->fail('The call must fail.');

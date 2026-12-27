@@ -69,6 +69,8 @@ class regenerate_item extends external_api {
             throw new \invalid_parameter_exception('kind must be activity or question');
         }
         $record = helper::load($params['blueprintid'], 'local/courseforge:use');
+        // The model can take minutes. Other pages of this person must not wait for it.
+        \core\session\manager::write_close();
         $record = \local_courseforge\blueprint_manager::regenerate_item(
             $record,
             (int)$USER->id,
