@@ -18,7 +18,7 @@
  * Role based daily AI allowances. Public API for the suite.
  *
  * @package    local_courseforge
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -55,13 +55,16 @@ final class budget_manager {
     }
 
     /**
-     * Cost of a call.
+     * Cost of a call. A model on a server of the institution has no price per token.
      *
      * @param int $prompttokens
      * @param int $completiontokens
      * @return float
      */
     public static function cost(int $prompttokens, int $completiontokens): float {
+        if (ai_orchestrator::routing_is_local_only()) {
+            return 0.0;
+        }
         $in = (float)get_config('local_courseforge', 'costperkprompt');
         $out = (float)get_config('local_courseforge', 'costperkcompletion');
         return round($prompttokens / 1000 * $in + $completiontokens / 1000 * $out, 4);

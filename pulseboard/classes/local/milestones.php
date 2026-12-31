@@ -18,7 +18,7 @@
  * Work that was due, and who has handed it in, completed it or does not have to do it.
  *
  * @package    local_pulseboard
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

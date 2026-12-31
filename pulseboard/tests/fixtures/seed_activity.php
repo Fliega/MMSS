@@ -18,7 +18,7 @@
  * Creates a course with four weeks of activity on a test site, for the test plan.
  *
  * @package    local_pulseboard
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

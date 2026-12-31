@@ -1,10 +1,15 @@
 <!--
   local_courseforge change log.
-  @copyright 2026 Fliega {@link https://github.com/Fliega}
+  @copyright 2026 Fliega {@link http://fliega.com}
   @author    Fliega
   @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 -->
 # CourseForge change log
+
+## 1.1.1 (2026-12-31)
+
+- The passage from the source beside a question starts with a whole word.
+- Calls cost nothing as long as only on-premise providers are used. The ledger showed the price of an outside service for them.
 
 ## 1.1.0 (2026-12-27)
 

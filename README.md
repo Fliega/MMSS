@@ -40,21 +40,21 @@ of Moodle (`public/local` from 5.1), keep the names, and open *Site administrati
 ## Quality
 
 <details>
-<summary>136 unit tests, 220 submissions graded in a row, a course with 58,800 log entries. Not tried with paid AI services.</summary>
+<summary>143 unit tests, 220 submissions graded in a row, a course with 58,800 log entries. Not tried with paid AI services.</summary>
 
 <br>
 
-| What | How much (version 1.1.0 of all three) |
+| What | How much (version 1.1.1 of CourseForge and PulseBoard, 1.1.0 of GradeFlow; the rows marked * were measured with 1.1.0) |
 |---|---|
-| Unit tests | 136 tests with 595 checks (54, 43 and 39 tests), on Moodle 5.3 with PostgreSQL and MariaDB, and on Moodle 4.5 with PostgreSQL |
-| Browser tests | 9 scenarios in Chrome and in Firefox on Moodle 5.3, in Chrome on Moodle 4.5 |
-| Size | 240 students with 220 submissions graded one after the other; a course with 300 students and 58,800 log entries; 146 courses in one board pack |
-| Figures | Grades compared with the gradebook, activity and mastery compared with separate database counts |
-| Local model | Three blueprints with `qwen2.5:7b`, 115 to 154 seconds each |
-| Failures | AI server stopped, hanging, answering with an error, empty, or with malformed or malicious text; ended sessions; two people at once |
-| Rights | Every page as student, tutor of one group, tutor without a group, teacher, manager and administrator |
-| Alone and together | Each plugin without the other two, and all three together |
-| Update | From 1.0.2, 1.0.2 and 1.0.3 with 420 grades, 540 scores, blueprints, notes and subscriptions: unchanged by the update |
+| Unit tests | 143 tests with 611 checks (56, 43 and 44 tests), Moodle 5.3 (PostgreSQL, MariaDB) and 4.5 (PostgreSQL) |
+| Browser tests | 9 scenarios in Firefox on Moodle 5.3; in Chrome with version 1.1.0 |
+| Size * | 240 students with 220 submissions graded one after the other; a course with 300 students and 58,800 log entries; 146 courses in one board pack |
+| Figures * | Grades compared with the gradebook, activity and mastery compared with separate database counts |
+| Local model * | Three blueprints with `qwen2.5:7b`, 115 to 154 seconds each |
+| Failures * | AI server stopped, hanging, answering with an error, empty, or with malformed or malicious text; ended sessions; two people at once |
+| Rights * | Every page as student, tutor of one group, tutor without a group, teacher, manager and administrator |
+| Alone and together * | Each plugin without the other two, and all three together |
+| Update * | From 1.0.2, 1.0.2 and 1.0.3 with 420 grades, 540 scores, blueprints, notes and subscriptions: unchanged by the update |
 
 The figures of the trials come from the versions 1.0.3 (CourseForge, GradeFlow) and 1.0.4 (PulseBoard), whose code is the same.
 Not tested: paid AI services, larger models, Safari, screen readers and real phones. Try it on your own site first; the

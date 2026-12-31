@@ -1,10 +1,15 @@
 <!--
   local_pulseboard change log.
-  @copyright 2026 Fliega {@link https://github.com/Fliega}
+  @copyright 2026 Fliega {@link http://fliega.com}
   @author    Fliega
   @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 -->
 # PulseBoard change log
+
+## 1.1.1 (2026-12-31)
+
+- The factor *grades* compares the course total with the maximum of the work that was marked, as the gradebook does. It used the maximum of the whole course, so that
+  students looked weak as long as work was still ungraded. The scores are right after the next nightly run.
 
 ## 1.1.0 (2026-12-27)
 

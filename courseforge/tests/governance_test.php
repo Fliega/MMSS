@@ -18,7 +18,7 @@
  * Tests for allowances, the audit ledger and AI orchestration.
  *
  * @package    local_courseforge
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -227,5 +227,47 @@ final class governance_test extends \advanced_testcase {
         assign_capability('moodle/course:manageactivities', CAP_PROHIBIT, $roleid, \context_course::instance($course->id));
         role_assign($roleid, $teacher->id, \context_course::instance($course->id));
         $this->assertFalse($canvas()['canforge']);
+    }
+
+    /**
+     * The passage beside a question starts with a whole word.
+     */
+    public function test_excerpt(): void {
+        $page = str_repeat('Enzymes lower the energy a reaction needs. ', 6) . 'The mitochondrion releases energy from sugar.';
+        $excerpt = new \ReflectionMethod(output\canvas::class, 'excerpt');
+        $text = $excerpt->invoke(null, [3 => $page], 'Page 3', '<p>What does the mitochondrion do?</p>');
+        $this->assertMatchesRegularExpression('/^\.\.\. [\w]+ /', $text);
+        $this->assertStringContainsString(' ' . substr($text, 4), $page);
+        $this->assertStringContainsString('mitochondrion', $text);
+        $this->assertStringStartsWith('Enzymes lower', $excerpt->invoke(null, [3 => $page], 'Page 3', '<p>What are enzymes?</p>'));
+    }
+
+    /**
+     * A model on a server of the institution has no price per token. Together with an outside provider, prices count.
+     */
+    public function test_local_models_cost_nothing(): void {
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $this->answer_ai(static fn() => 'x', (int)$user->id, \context_system::instance());
+        if (!(new \ReflectionMethod(\core_ai\manager::class, 'is_action_available'))->isStatic()) {
+            $provider = new class {
+                /**
+                 * Name of the provider.
+                 *
+                 * @return string
+                 */
+                public function get_name(): string {
+                    return 'aiprovider_openai';
+                }
+            };
+            $manager = $this->createMock(\core_ai\manager::class);
+            $manager->method('get_providers_for_actions')->willReturn([\core_ai\aiactions\generate_text::class => [$provider]]);
+            \core\di::set(\core_ai\manager::class, $manager);
+        }
+        set_config('costperkprompt', 1, 'local_courseforge');
+        set_config('costperkcompletion', 1, 'local_courseforge');
+        $this->assertEqualsWithDelta(3.0, budget_manager::cost(1000, 2000), 0.001);
+        set_config('localproviders', 'aiprovider_openai', 'local_courseforge');
+        $this->assertSame(0.0, budget_manager::cost(1000, 2000));
     }
 }

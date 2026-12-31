@@ -188,5 +188,5 @@ Planned work is listed in the [roadmap of the suite](../ROADMAP.md).
 
 ## License
 
-Copyright 2026 [Fliega](https://github.com/Fliega). Licensed under the [GNU General Public License v3 or later](../LICENSE).
+Copyright 2026 [Fliega](http://fliega.com). Licensed under the [GNU General Public License v3 or later](../LICENSE).
 Provided without warranty; use at your own risk.
