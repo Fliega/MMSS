@@ -18,7 +18,7 @@
  * Explainable early-warning scores.
  *
  * @package    local_pulseboard
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -172,15 +172,7 @@ final class risk_scorer {
         sort($known);
         $grace = max(3.0, self::median($known));
 
-        // Grades: course total as a share of the maximum.
-        $courseitem = \grade_item::fetch_course_item($courseid);
-        $grades = [];
-        if ($courseitem && $courseitem->grademax > 0) {
-            $params = $inparams + ['itemid' => $courseitem->id];
-            $grades = $DB->get_records_sql_menu("SELECT userid, finalgrade
-                                                   FROM {grade_grades}
-                                                  WHERE itemid = :itemid AND finalgrade IS NOT NULL AND userid $insql", $params);
-        }
+        $grades = self::course_totals($courseid, $userids);
         $joined = self::joined($courseid, $userids);
         $pass = (float)(get_config('local_pulseboard', 'passpercent') ?: 60) / 100;
 
@@ -214,14 +206,15 @@ final class risk_scorer {
                 'value' => $missing, 'due' => $due];
 
             if (isset($grades[$userid])) {
-                $pct = (float)$grades[$userid] / (float)$courseitem->grademax;
+                $pct = $grades[$userid];
                 $gap = $pass > 0 ? max(0, min(1, ($pass - $pct) / $pass)) : 0;
-                $factors['grades'] = ['points' => $weights['grades'] * $gap, 'value' => round($pct * 100)];
+                $factors['grades'] = ['points' => $weights['grades'] * $gap, 'value' => round(round($pct * 100, 5))];
             } else {
                 $factors['grades'] = ['points' => 0, 'value' => null];
             }
 
-            $score = (int)round(array_sum(array_column($factors, 'points')));
+            // The inner call removes noise such as 57.499999999999993, which PHP 8.4 and later round down.
+            $score = (int)round(round(array_sum(array_column($factors, 'points')), 5));
             $score = max(0, min(100, $score));
             foreach ($factors as &$f) {
                 $f['points'] = round($f['points'], 1);
@@ -254,6 +247,30 @@ final class risk_scorer {
 
         risk_computed::fire($context, null, ['students' => $result['students'], 'high' => $result['high']]);
         return $result;
+    }
+
+    /**
+     * Course totals as a share between the lowest and the highest possible mark, as the gradebook shows them.
+     *
+     * The highest mark differs between students: as long as work is not marked, a course that leaves out empty
+     * marks counts only what a student has got back. Without that, everybody would look weak early in the term.
+     *
+     * @param int $courseid
+     * @param int[] $userids
+     * @return array<int, float> Only students who have a total.
+     */
+    private static function course_totals(int $courseid, array $userids): array {
+        $item = \grade_item::fetch_course_item($courseid);
+        $shares = [];
+        foreach ($item ? \grade_grade::fetch_users_grades($item, $userids, false) : [] as $userid => $grade) {
+            $grade->grade_item = $item;
+            $min = (float)$grade->get_grade_min();
+            $range = (float)$grade->get_grade_max() - $min;
+            if ($grade->finalgrade !== null && $range > 0) {
+                $shares[(int)$userid] = ((float)$grade->finalgrade - $min) / $range;
+            }
+        }
+        return $shares;
     }
 
     /**

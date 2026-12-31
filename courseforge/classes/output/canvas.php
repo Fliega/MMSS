@@ -18,7 +18,7 @@
  * Template context for the staging canvas.
  *
  * @package    local_courseforge
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -232,6 +232,11 @@ final class canvas implements \renderable, \templatable {
                 break;
             }
         }
-        return shorten_text(\core_text::substr($page, $pos, 400), 240);
+        if ($pos > 0) {
+            // Start with a whole word.
+            $space = \core_text::strpos(\core_text::substr($page, $pos, 80), ' ');
+            $pos += $space === false ? 0 : $space + 1;
+        }
+        return ($pos > 0 ? '... ' : '') . shorten_text(\core_text::substr($page, $pos, 400), 240);
     }
 }

@@ -18,7 +18,7 @@
  * English language strings for local_courseforge.
  *
  * @package    local_courseforge
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -70,9 +70,9 @@ $string['confirmremoveitem'] = 'Remove this item from the blueprint?';
 $string['correctanswer'] = 'Correct answer';
 $string['cost'] = 'Cost';
 $string['costperkcompletion'] = 'Price per 1000 completion tokens';
-$string['costperkcompletion_desc'] = 'Used to convert reported or estimated output tokens into cost, in the site currency.';
+$string['costperkcompletion_desc'] = 'Used to convert reported or estimated output tokens into cost, in the site currency. Calls cost nothing as long as only on-premise providers are used.';
 $string['costperkprompt'] = 'Price per 1000 prompt tokens';
-$string['costperkprompt_desc'] = 'Used to convert reported or estimated input tokens into cost, in the site currency.';
+$string['costperkprompt_desc'] = 'Used to convert reported or estimated input tokens into cost, in the site currency. Calls cost nothing as long as only on-premise providers are used.';
 $string['courseforge:bypassquota'] = 'Use AI without daily allowance limits';
 $string['courseforge:forge'] = 'Forge blueprints into the live course';
 $string['courseforge:govern'] = 'Manage AI governance, allowances and the audit ledger';

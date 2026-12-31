@@ -86,6 +86,7 @@ The tests use neither a network nor a model.
 - [ ] TP-118 More items than *Forge in the background from* (setting): the page says "Forging", and changes by itself after the ad
   hoc task. A notification arrives.
 - [ ] TP-119 Forge twice from two windows: the content is there once. Auto: `mutex_test`.
+- [ ] TP-143 Mapping of a question to its page: the passage starts with a whole word. *Automatic: test_excerpt*
 
 ### Manager and refused access
 
@@ -99,6 +100,7 @@ The tests use neither a network nor a model.
 - [ ] TP-130 As a student, a tutor and a teacher of another course, call the five web services of the README with the number of a
   blueprint: refused every time. Auto: `forge_access_test`.
 - [ ] TP-131 Allowance 0 for the role: *Generate* is refused with a reason.
+- [ ] TP-144 Mark the only provider as on-premise and generate a blueprint: the ledger shows the tokens and a cost of 0. *Automatic: test_local_models_cost_nothing*
 
 ### Outages
 
@@ -193,6 +195,8 @@ The tests use neither a network nor a model.
 - [ ] TP-314 Grade a second attempt with the rubric: the mastery follows the second attempt. Delete the attempt and run the task: the
   mastery is gone. Auto: `figures_test`.
 - [ ] TP-315 Category dashboard and site dashboard: courses with fewer than five students are missing.
+- [ ] TP-334 Course with two sheets of 20 points, empty marks left out, one sheet marked with 15: the factor *grades* shows 75 % and adds no points. Count empty marks as zero: it
+  shows 38 %. *Automatic: test_course_total*
 
 ### Nudges, digests, board pack
 

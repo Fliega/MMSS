@@ -18,7 +18,7 @@
  * Tests of PulseBoard aggregation, mastery and scoring.
  *
  * @package    local_pulseboard
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -166,6 +166,60 @@ final class analytics_test extends \advanced_testcase {
         $second = risk_scorer::compute_course($courseid, $now);
         $this->assertSame([], $second['newlyhigh']);
         $this->assertFalse($DB->record_exists('local_pulseboard_risk', ['userid' => $idle->id]));
+    }
+
+    /**
+     * Course totals: marks out of 20 for the first and the second assignment, whether empty marks
+     * count, and the percentage that is expected.
+     *
+     * @return array[]
+     */
+    public static function course_total_provider(): array {
+        return [
+            'second mark still missing' => [[7.6, null], 1, 38, 5.5],
+            'missing marks count as zero' => [[7.6, null], 0, 19, 10.3],
+            'both marked' => [[7, 16], 1, 58, 0.6],
+            'above the pass mark, second one missing' => [[15, null], 1, 75, 0.0],
+            'nothing marked' => [[null, null], 1, null, 0.0],
+        ];
+    }
+
+    /**
+     * The course total is compared with the maximum of the work that was marked, as in the gradebook.
+     *
+     * @dataProvider course_total_provider
+     * @param array $marks marks of the student
+     * @param int $onlygraded whether the course leaves out empty marks
+     * @param int|null $percent expected percentage
+     * @param float $points expected points of the factor
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('course_total_provider')]
+    public function test_course_total(array $marks, int $onlygraded, ?int $percent, float $points): void {
+        global $CFG, $DB;
+        require_once($CFG->libdir . '/gradelib.php');
+        $this->resetAfterTest();
+        $s = $this->getDataGenerator()->get_plugin_generator('local_pulseboard')->create_course_with_students(1);
+        $courseid = (int)$s->course->id;
+        $userid = (int)$s->students[0]->id;
+        $category = \grade_category::fetch_course_category($courseid);
+        $category->aggregateonlygraded = $onlygraded;
+        $category->update();
+        foreach ($marks as $i => $mark) {
+            $item = new \grade_item($this->getDataGenerator()->create_grade_item([
+                'courseid' => $courseid,
+                'itemname' => 'Sheet ' . ($i + 1),
+                'grademax' => 20,
+            ]), false);
+            if ($mark !== null) {
+                $item->update_final_grade($userid, $mark);
+            }
+        }
+        grade_regrade_final_grades($courseid);
+        risk_scorer::compute_course($courseid);
+        $factors = json_decode($DB->get_field('local_pulseboard_risk', 'factorsjson', ['userid' => $userid]), true);
+        $value = $factors['grades']['value'];
+        $this->assertSame($percent, $value === null ? null : (int)$value);
+        $this->assertEqualsWithDelta($points, $factors['grades']['points'], 0.05);
     }
 
     /**
