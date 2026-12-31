@@ -45,6 +45,7 @@ class generate_blueprint extends external_api {
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
             'blueprintid' => new external_value(PARAM_INT, 'Blueprint id'),
+            'version' => new external_value(PARAM_ALPHANUM, 'Version of the document on the page', VALUE_DEFAULT, ''),
         ]);
     }
 
@@ -52,15 +53,17 @@ class generate_blueprint extends external_api {
      * Run.
      *
      * @param int $blueprintid
+     * @param string $version
      * @return array
      */
-    public static function execute(int $blueprintid): array {
+    public static function execute(int $blueprintid, string $version = ''): array {
         global $USER;
-        ['blueprintid' => $blueprintid] = self::validate_parameters(
+        ['blueprintid' => $blueprintid, 'version' => $version] = self::validate_parameters(
             self::execute_parameters(),
-            ['blueprintid' => $blueprintid]
+            ['blueprintid' => $blueprintid, 'version' => $version]
         );
         $record = helper::load($blueprintid, 'local/courseforge:use');
+        \local_courseforge\blueprint_manager::require_version($record, $version);
         // The model can take minutes. Other pages of this person must not wait for it.
         \core\session\manager::write_close();
         $record = \local_courseforge\blueprint_manager::generate($record, (int)$USER->id, $dropped);

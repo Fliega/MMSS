@@ -46,11 +46,12 @@ class template_form extends \moodleform {
         $mform->addElement('hidden', 'id', 0);
         $mform->setType('id', PARAM_INT);
         $mform->addElement('text', 'name', get_string('templatename', 'local_courseforge'), ['size' => 50]);
-        $mform->setType('name', PARAM_TEXT);
+        // Name and category are cleaned when they are stored.
+        $mform->setType('name', PARAM_RAW_TRIMMED);
         $mform->addRule('name', null, 'required', null, 'client');
         $mform->addRule('name', get_string('maximumchars', '', 255), 'maxlength', 255, 'client');
         $mform->addElement('text', 'category', get_string('templatecategory', 'local_courseforge'), ['size' => 30]);
-        $mform->setType('category', PARAM_TEXT);
+        $mform->setType('category', PARAM_RAW_TRIMMED);
         $mform->addRule('category', get_string('maximumchars', '', 100), 'maxlength', 100, 'client');
         $models = [];
         foreach (prompt_builder::MODELS as $m) {
@@ -85,7 +86,7 @@ class template_form extends \moodleform {
      */
     public function validation($data, $files) {
         $errors = parent::validation($data, $files);
-        if (trim($data['name'] ?? '') === '') {
+        if (\local_courseforge\schema_validator::text($data['name'] ?? '', 255) === '') {
             $errors['name'] = get_string('required');
         }
         if (\core_text::strlen(trim($data['systemprompt'] ?? '')) < 20) {

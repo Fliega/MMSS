@@ -131,7 +131,11 @@ final class schema_validator {
         ];
         foreach (array_slice(array_values((array)($section['activities'] ?? [])), 0, self::MAXITEMS) as $activity) {
             if (is_array($activity)) {
-                $out['activities'][] = self::keep(fn() => self::validate_activity($activity, $title), $dropped)
+                $out['activities'][] = self::keep(
+                    // Only what a person has typed is refused for a slip. The answer of a model is repaired.
+                    fn() => self::validate_activity($activity, $title, $dropped === null),
+                    $dropped
+                )
                     ?? self::without_rubric($activity, $title);
             }
         }
@@ -182,9 +186,10 @@ final class schema_validator {
      *
      * @param array $a
      * @param string $where Section title for messages.
+     * @param bool $strict Whether two levels with the same points are an error. Else only the first one stays.
      * @return array
      */
-    public static function validate_activity(array $a, string $where): array {
+    public static function validate_activity(array $a, string $where, bool $strict = false): array {
         $type = \core_text::strtolower(self::text($a['type'] ?? '', 50));
         $name = self::text($a['name'] ?? '', 255);
         if (!in_array($type, self::ACTIVITYTYPES, true)) {
@@ -208,7 +213,7 @@ final class schema_validator {
             }
         }
         if ($type === 'assign') {
-            $out['rubric'] = self::validate_rubric((array)($a['rubric'] ?? []), $name);
+            $out['rubric'] = self::validate_rubric((array)($a['rubric'] ?? []), $name, $strict);
         }
         return $out;
     }
@@ -218,9 +223,10 @@ final class schema_validator {
      *
      * @param array $rubric
      * @param string $where Assignment name for messages.
+     * @param bool $strict Whether two levels with the same points are an error. Else only the first one stays.
      * @return array
      */
-    public static function validate_rubric(array $rubric, string $where): array {
+    public static function validate_rubric(array $rubric, string $where, bool $strict = false): array {
         $criteria = [];
         foreach (array_slice(array_values((array)($rubric['criteria'] ?? [])), 0, 12) as $c) {
             $desc = self::text($c['description'] ?? '', 1000);
@@ -232,6 +238,10 @@ final class schema_validator {
             foreach (array_slice(array_values((array)($c['levels'] ?? [])), 0, 8) as $l) {
                 $score = round(max(0, min(1000, (float)($l['score'] ?? 0))), 2);
                 if (isset($scores[(string)$score])) {
+                    if ($strict) {
+                        throw new \moodle_exception('error:samepoints', 'local_courseforge', '', (object)['criterion' => $desc,
+                            'name' => $where]);
+                    }
                     // Rubric levels of one criterion need distinct scores.
                     continue;
                 }
@@ -268,7 +278,7 @@ final class schema_validator {
         }
         $name = self::text($q['name'] ?? '', 255);
         if ($name === '') {
-            $name = shorten_text(trim(html_to_text($text, 0, false)), 60);
+            $name = self::shorten(trim(html_to_text($text, 0, false)), 60);
         }
         $out = [
             'qtype' => $qtype,
@@ -320,6 +330,10 @@ final class schema_validator {
         $out = [];
         foreach (array_slice(array_values($answers), 0, 10) as $a) {
             $text = $html ? self::html($a['text'] ?? '') : self::text($a['text'] ?? '', 255);
+            if (!$html) {
+                // Like in plain text for HTML fields: "p &lt; 0.05" is what a model or an older version of the page made of it.
+                $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            }
             if (trim($html ? html_to_text($text, 0, false) : $text) === '') {
                 continue;
             }
@@ -370,6 +384,22 @@ final class schema_validator {
             $value = preg_replace('~<(?=[a-z!/?])[^>]*>?~i', '', $before);
         } while ($value !== $before);
         return \core_text::substr(trim($value), 0, $max);
+    }
+
+    /**
+     * Shorten plain text at a space. Unlike shorten_text(), which reads HTML, it keeps the sign in "n<30".
+     *
+     * @param string $text
+     * @param int $max
+     * @return string
+     */
+    public static function shorten(string $text, int $max): string {
+        if (\core_text::strlen($text) <= $max) {
+            return $text;
+        }
+        $text = \core_text::substr($text, 0, $max - 3);
+        $space = \core_text::strrpos($text, ' ');
+        return rtrim($space ? \core_text::substr($text, 0, $space) : $text) . '...';
     }
 
     /**

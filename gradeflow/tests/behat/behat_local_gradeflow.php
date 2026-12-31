@@ -19,7 +19,7 @@
  *
  * @package    local_gradeflow
  * @category   test
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -46,5 +46,39 @@ class behat_local_gradeflow extends behat_base {
         $this->execute('behat_auth::i_log_out');
         $this->execute('behat_auth::i_log_in_as', [$username]);
         $this->execute_script('JSON.parse(' . json_encode($drafts) . ").forEach(entry => window.localStorage.setItem(...entry))");
+    }
+
+    /**
+     * Ends the login of a user on the server while the page stays open, as after a long break.
+     *
+     * @When the login of :username ends while GradeFlow is open
+     * @param string $username
+     */
+    public function login_ends(string $username): void {
+        $userid = $this->get_user_id_by_identifier($username);
+        // The name of the method changed after Moodle 4.5.
+        $manager = \core\session\manager::class;
+        $method = method_exists($manager, 'destroy_user_sessions') ? 'destroy_user_sessions' : 'kill_user_sessions';
+        $manager::$method($userid);
+    }
+
+    /**
+     * Logs a user in without touching the open page, as in a second tab.
+     *
+     * @When :username logs in again in another tab beside GradeFlow
+     * @param string $username
+     */
+    public function logs_in_beside(string $username): void {
+        $name = json_encode(rawurlencode($username));
+        $this->execute_script(<<<JS
+            const request = new XMLHttpRequest();
+            const address = M.cfg.wwwroot + '/login/index.php';
+            request.open('GET', address, false);
+            request.send();
+            const token = /name="logintoken" value="(\\w+)"/.exec(request.responseText)[1];
+            request.open('POST', address, false);
+            request.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+            request.send('logintoken=' + token + '&username=' + {$name} + '&password=' + {$name});
+            JS);
     }
 }

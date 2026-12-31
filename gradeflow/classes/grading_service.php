@@ -18,7 +18,7 @@
  * Saves grades, rubric fillings and feedback through the assignment API.
  *
  * @package    local_gradeflow
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -98,13 +98,6 @@ final class grading_service {
         ];
         $previous = $assignment->assign->get_user_grade($userid, false);
         $comment = $previous ? $DB->get_record('assignfeedback_comments', ['grade' => $previous->id]) : null;
-        if ($gradetime !== null && assignment::grade_time($previous, $comment) !== $gradetime) {
-            $other = \core_user::get_user((int)($previous->grader ?? 0));
-            throw new \moodle_exception('error:gradechanged', 'local_gradeflow', '', (object)[
-                'grade' => $assignment->grade_text($previous),
-                'grader' => $other ? fullname($other) : '?',
-            ]);
-        }
         $rubric = $assignment->rubric();
         $scores = [];
         $same = true;
@@ -135,11 +128,20 @@ final class grading_service {
                 $data->grade = $grade ?? '';
             }
         }
+        $feedback = trim($feedback);
+        $sametext = self::same_text($comment ? $assignment->feedback_text($comment) : '', $feedback);
+        // The same grade and text again is no conflict: the first answer may have been lost on its way to the browser.
+        if ($gradetime !== null && assignment::grade_time($previous, $comment) !== $gradetime && !($same && $sametext)) {
+            $other = \core_user::get_user((int)($previous->grader ?? 0));
+            throw new \moodle_exception('error:gradechanged', 'local_gradeflow', '', (object)[
+                'grade' => $assignment->grade_text($previous),
+                'grader' => $other ? fullname($other) : '?',
+            ]);
+        }
         if (!$same && $assignment->is_locked($userid)) {
             // Moodle would leave the old grade without a word.
             throw new \moodle_exception('error:gradelocked', 'local_gradeflow');
         }
-        $feedback = trim($feedback);
         $plugin = $assignment->assign->get_feedback_plugin_by_type('comments');
         if ($feedback !== '' && !($plugin && $plugin->is_enabled())) {
             throw new \moodle_exception('error:nofeedback', 'local_gradeflow');
@@ -148,7 +150,7 @@ final class grading_service {
             'text' => $feedback === '' ? '' : text_to_html(s($feedback), false, false, true),
             'format' => FORMAT_HTML,
         ];
-        if ($comment && self::same_text($assignment->feedback_text($comment), $feedback)) {
+        if ($comment && $sametext) {
             // The workspace shows plain text. Unchanged feedback keeps its links, lists and other formatting.
             $data->assignfeedbackcomments_editor = ['text' => $comment->commenttext, 'format' => $comment->commentformat];
         }

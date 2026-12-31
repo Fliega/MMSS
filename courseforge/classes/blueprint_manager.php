@@ -83,6 +83,39 @@ final class blueprint_manager {
     }
 
     /**
+     * Mark of the stored document. It changes with every saved change.
+     *
+     * @param \stdClass $record
+     * @return string
+     */
+    public static function version(\stdClass $record): string {
+        return md5((string)$record->blueprintjson);
+    }
+
+    /**
+     * Throw when the document is no longer the one that a page was loaded with.
+     *
+     * @param \stdClass $record
+     * @param string $version Empty when the caller does not know it.
+     */
+    public static function require_version(\stdClass $record, string $version): void {
+        if ($version !== '' && $version !== self::version($record)) {
+            throw new \moodle_exception('error:changedmeanwhile', 'local_courseforge');
+        }
+    }
+
+    /**
+     * Title as plain text, for places that escape it.
+     *
+     * @param \stdClass $record
+     * @return string
+     */
+    public static function title(\stdClass $record): string {
+        // Not format_string(), which drops the end of a title such as "Why p<0.05 is not enough".
+        return schema_validator::text($record->title, 255);
+    }
+
+    /**
      * Create a draft blueprint.
      *
      * @param int $courseid
@@ -96,7 +129,7 @@ final class blueprint_manager {
         $record = (object)[
             'courseid' => $courseid,
             'userid' => (int)$USER->id,
-            'title' => \core_text::substr(trim($data->title), 0, 255),
+            'title' => schema_validator::text($data->title, 255),
             'instructions' => schema_validator::text($data->instructions ?? '', 20000),
             'pedagogymodel' => in_array($data->pedagogymodel ?? '', prompt_builder::MODELS) ? $data->pedagogymodel : 'bloom',
             'difficulty' => in_array($data->difficulty ?? '', prompt_builder::DIFFICULTIES) ? $data->difficulty : 'undergraduate',
@@ -195,15 +228,20 @@ final class blueprint_manager {
      *
      * @param \stdClass $record
      * @param array $document
+     * @param string $version Version the change is based on, empty when it is not known.
      * @return \stdClass Updated record.
      */
-    public static function save_document(\stdClass $record, array $document): \stdClass {
+    public static function save_document(\stdClass $record, array $document, string $version = ''): \stdClass {
         global $DB;
         self::require_editable($record);
-        $document = schema_validator::validate_blueprint($document);
+        $json = json_encode(schema_validator::validate_blueprint($document), JSON_UNESCAPED_UNICODE);
+        if ($json !== $record->blueprintjson) {
+            // The same document once more is no conflict: the first answer may have been lost on its way.
+            self::require_version($record, $version);
+        }
         $DB->update_record('local_courseforge_blueprints', (object)[
             'id' => $record->id,
-            'blueprintjson' => json_encode($document, JSON_UNESCAPED_UNICODE),
+            'blueprintjson' => $json,
             'timemodified' => time(),
         ]);
         blueprint_updated::fire(\context_course::instance($record->courseid), $record->id);
@@ -248,7 +286,12 @@ final class blueprint_manager {
         $dropped = [];
         $document = schema_validator::validate_blueprint(schema_validator::decode($result['text']), $dropped);
         // The answer took a while. Somebody may have written the blueprint into the course in the meantime.
-        self::require_editable(self::get((int)$record->id));
+        $current = self::get((int)$record->id);
+        self::require_editable($current);
+        if (self::version($current) !== self::version($record)) {
+            // Somebody has worked on it. That was not part of what the author agreed to replace.
+            throw new \moodle_exception('error:changedwhilegenerating', 'local_courseforge');
+        }
         if ($document['title'] === '') {
             $document['title'] = $record->title;
         }

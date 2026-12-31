@@ -18,7 +18,7 @@
  * Read access to assignments, submissions and rubrics for the grading workspace.
  *
  * @package    local_gradeflow
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -247,14 +247,26 @@ final class assignment {
     }
 
     /**
-     * Throw unless the student is on the grader's list.
+     * Throw unless the grader may see the student in any of the groups. The group that is chosen at the moment does not count:
+     * another tab can change it while a grade is being written here.
      *
      * @param int $userid
      */
     public function require_participant(int $userid): void {
-        if (!in_array($userid, array_column($this->manifest()['students'], 'userid'), true)) {
-            throw new \moodle_exception('error:notparticipant', 'local_gradeflow');
+        $groupids = [0];
+        if (
+            groups_get_activity_groupmode($this->cm, $this->course) == SEPARATEGROUPS
+            && !has_capability('moodle/site:accessallgroups', $this->context)
+        ) {
+            // Without a group of your own there is nobody to grade.
+            $groupids = array_keys(groups_get_activity_allowed_groups($this->cm));
         }
+        foreach ($groupids as $groupid) {
+            if (array_key_exists($userid, $this->assign->list_participants($groupid, true))) {
+                return;
+            }
+        }
+        throw new \moodle_exception('error:notparticipant', 'local_gradeflow');
     }
 
     /**
@@ -344,14 +356,15 @@ final class assignment {
     }
 
     /**
-     * Stored feedback comment as plain text, the way the workspace shows it.
+     * Stored feedback comment as plain text, the way the workspace shows it. No filters: the text comes back when the grader
+     * saves, and a smiley must not turn into the name of its picture.
      *
      * @param \stdClass $comment Row of assignfeedback_comments.
      * @return string
      */
     public function feedback_text(\stdClass $comment): string {
         return html_to_text(
-            format_text($comment->commenttext, $comment->commentformat, ['context' => $this->context]),
+            format_text($comment->commenttext, $comment->commentformat, ['context' => $this->context, 'filter' => false]),
             0,
             false
         );

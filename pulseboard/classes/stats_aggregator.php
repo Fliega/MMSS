@@ -66,13 +66,12 @@ final class stats_aggregator {
         if ($watermark === false) {
             // First run: start at the backfill horizon instead of the beginning of time.
             $days = (int)(get_config('local_pulseboard', 'backfilldays') ?: 30);
-            $watermark = (int)$DB->get_field_sql(
+            $watermark = $DB->get_field_sql(
                 'SELECT MIN(id) - 1 FROM {logstore_standard_log} WHERE timecreated >= ?',
                 [time() - $days * DAYSECS]
             );
-            if ($watermark < 0) {
-                $watermark = $maxid;
-            }
+            // Without a row since then there is nothing to catch up on. Older rows stay out.
+            $watermark = $watermark === null || $watermark === false ? $maxid : max(0, (int)$watermark);
         }
         $watermark = (int)$watermark;
         $upto = min($maxid, $watermark + $maxrows);
@@ -82,9 +81,10 @@ final class stats_aggregator {
         }
 
         $sql = "SELECT id, courseid, userid, crud, timecreated
-                  FROM {logstore_standard_log}
+                  FROM {logstore_standard_log} l
                  WHERE id > :from AND id <= :upto AND courseid > :siteid AND userid > 0
-                       AND edulevel = :edulevel AND anonymous = 0 AND realuserid IS NULL";
+                       AND edulevel = :edulevel AND anonymous = 0 AND realuserid IS NULL
+                       AND NOT EXISTS (SELECT 1 FROM {user} u WHERE u.id = l.userid AND u.deleted = 1)";
         $params = ['from' => $watermark, 'upto' => $upto, 'siteid' => SITEID,
             'edulevel' => \core\event\base::LEVEL_PARTICIPATING];
         $buckets = [];

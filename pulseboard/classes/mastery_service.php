@@ -132,6 +132,11 @@ final class mastery_service {
         if (!$attempt || $attempt->state !== 'finished' || $attempt->preview) {
             return 0;
         }
+        // Tasks can run in another order than the attempts were handed in, and the latest attempt counts.
+        $later = "quiz = ? AND userid = ? AND id > ? AND state = 'finished' AND preview = 0";
+        if ($DB->record_exists_select('quiz_attempts', $later, [$attempt->quiz, $attempt->userid, $attempt->id])) {
+            return 0;
+        }
         $cm = get_coursemodule_from_instance('quiz', $attempt->quiz, 0, false, IGNORE_MISSING);
         if (!$cm) {
             return 0;
@@ -190,6 +195,13 @@ final class mastery_service {
         $rows += self::rebuild_activities($courseid);
         // What was not found again has no source any more: a deleted attempt, a removed tag or a withdrawn grade.
         $DB->delete_records_select('local_pulseboard_mastery', 'courseid = ? AND timemodified < ?', [$courseid, $start]);
+        // Moodle keeps the attempts and grades of people who have left. They get no figures here.
+        $DB->delete_records_select(
+            'local_pulseboard_mastery',
+            'courseid = ? AND userid NOT IN (SELECT ue.userid FROM {user_enrolments} ue
+                                               JOIN {enrol} e ON e.id = ue.enrolid WHERE e.courseid = ?)',
+            [$courseid, $courseid]
+        );
         if ($rows) {
             mastery_updated::fire(\context_course::instance($courseid), null, ['source' => 'all', 'rows' => $rows]);
         }

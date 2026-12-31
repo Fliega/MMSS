@@ -1,10 +1,22 @@
 <!--
   local_gradeflow change log.
-  @copyright 2026 Fliega {@link https://github.com/Fliega}
+  @copyright 2026 Fliega {@link http://fliega.com}
   @author    Fliega
   @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 -->
 # GradeFlow change log
+
+## 1.1.1 (2027-01-01)
+
+- An ended login or a server that does not answer no longer opens the login page or blocks the page. A message says what happened, and grade,
+  feedback and note stay.
+- What is typed while a grade is being saved is kept, and the next student opens only when everything is saved.
+- A note that was typed but not added comes back like the feedback.
+- Keys held down and double clicks act once. Enter in the field of a note or snippet adds it, instead of saving the grade.
+- Saving again after a lost answer no longer reports that somebody else has changed the grade.
+- Feedback is shown for editing without text filters. They were saved into the feedback before.
+- A tutor with two groups can save, also after the group was changed in another tab.
+- An older answer no longer replaces the result of a newer search in the comment bank.
 
 ## 1.1.0 (2026-12-27)
 

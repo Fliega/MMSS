@@ -44,6 +44,7 @@ class forge_blueprint extends external_api {
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
             'blueprintid' => new external_value(PARAM_INT, 'Blueprint id'),
+            'version' => new external_value(PARAM_ALPHANUM, 'Version of the document on the page', VALUE_DEFAULT, ''),
         ]);
     }
 
@@ -51,15 +52,17 @@ class forge_blueprint extends external_api {
      * Run.
      *
      * @param int $blueprintid
+     * @param string $version
      * @return array
      */
-    public static function execute(int $blueprintid): array {
+    public static function execute(int $blueprintid, string $version = ''): array {
         global $USER;
-        ['blueprintid' => $blueprintid] = self::validate_parameters(
+        ['blueprintid' => $blueprintid, 'version' => $version] = self::validate_parameters(
             self::execute_parameters(),
-            ['blueprintid' => $blueprintid]
+            ['blueprintid' => $blueprintid, 'version' => $version]
         );
         $record = helper::load($blueprintid, 'local/courseforge:forge');
+        \local_courseforge\blueprint_manager::require_version($record, $version);
         $result = \local_courseforge\forge_service::forge($record, (int)$USER->id);
         $record = \local_courseforge\blueprint_manager::get($blueprintid);
         return [

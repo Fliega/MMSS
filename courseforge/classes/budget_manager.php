@@ -65,8 +65,9 @@ final class budget_manager {
         if (ai_orchestrator::routing_is_local_only()) {
             return 0.0;
         }
-        $in = (float)get_config('local_courseforge', 'costperkprompt');
-        $out = (float)get_config('local_courseforge', 'costperkcompletion');
+        // A negative price would hand out allowance with every call.
+        $in = max(0, (float)get_config('local_courseforge', 'costperkprompt'));
+        $out = max(0, (float)get_config('local_courseforge', 'costperkcompletion'));
         return round($prompttokens / 1000 * $in + $completiontokens / 1000 * $out, 4);
     }
 
@@ -220,11 +221,20 @@ final class budget_manager {
         if ($value === false) {
             $row = $DB->get_record_sql("SELECT COALESCE(SUM(costamount), 0) AS cost, COALESCE(SUM(itemcount), 0) AS items
                                           FROM {local_courseforge_audit}
-                                         WHERE userid = ? AND timecreated >= ?", [$userid, usergetmidnight(time())]);
+                                         WHERE userid = ? AND timecreated >= ?", [$userid, self::day_start()]);
             $value = ['cost' => round((float)$row->cost, 4), 'items' => (int)$row->items];
             $cache->set($key, $value);
         }
         return $value;
+    }
+
+    /**
+     * Midnight in the time zone of the server. With the one in the profile, a new time zone would start a new allowance.
+     *
+     * @return int
+     */
+    private static function day_start(): int {
+        return usergetmidnight(time(), \core_date::get_server_timezone());
     }
 
     /**
@@ -234,6 +244,6 @@ final class budget_manager {
      * @return string
      */
     private static function cache_key(int $userid): string {
-        return 'u' . $userid . '_' . date('Ymd', usergetmidnight(time()));
+        return 'u' . $userid . '_' . self::day_start();
     }
 }

@@ -18,7 +18,7 @@
  * Tests for who may see and change what.
  *
  * @package    local_gradeflow
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -201,5 +201,83 @@ final class access_test extends \advanced_testcase {
         $this->getDataGenerator()->create_group_member(['groupid' => $s->groups[0]->id, 'userid' => $s->tutor->id]);
         $this->assertSame(1, $count($s->tutor));
         $this->assertSame(2, $count($s->teacher));
+    }
+
+    /**
+     * A tutor of two groups can finish the open learner after switching to the other group in a second tab.
+     */
+    public function test_group_changed_in_another_tab(): void {
+        $this->resetAfterTest();
+        $s = $this->create_group_scenario();
+        $cmid = (int)$s->cm->id;
+        $dg = $this->getDataGenerator();
+        foreach ($s->groups as $group) {
+            $dg->create_group_member(['groupid' => $group->id, 'userid' => $s->tutor->id]);
+        }
+        $third = $dg->create_and_enrol($s->course, 'student');
+        $foreign = $dg->create_group(['courseid' => $s->course->id]);
+        $dg->create_group_member(['groupid' => $foreign->id, 'userid' => $third->id]);
+        [$first, $second] = array_map(fn($u) => (int)$u->id, $s->students);
+
+        $listed = array_column($this->ws($s->tutor, 'get_manifest', ['cmid' => $cmid])['data']['students'], 'userid');
+        $this->assertCount(1, $listed);
+        foreach ([$first, $second] as $userid) {
+            $this->assertFalse($this->ws($s->tutor, 'get_submission', ['cmid' => $cmid, 'userid' => $userid])['error']);
+            $this->assertFalse($this->ws($s->tutor, 'save_note', ['cmid' => $cmid, 'userid' => $userid, 'text' => 'Ok'])['error']);
+            $result = $this->ws($s->tutor, 'save_grade', ['cmid' => $cmid, 'userid' => $userid, 'grade' => '60']);
+            $this->assertFalse($result['error'], json_encode($result));
+        }
+        $calls = ['get_submission' => [], 'save_note' => ['text' => 'x'], 'save_grade' => ['grade' => '1'], 'draft_feedback' => []];
+        foreach ($calls as $name => $more) {
+            $result = $this->ws($s->tutor, $name, ['cmid' => $cmid, 'userid' => (int)$third->id] + $more);
+            $this->assertSame('error:notparticipant', $result['exception']->errorcode, $name);
+        }
+    }
+
+    /**
+     * A group that only exists for messages gives no access to the work of its members.
+     */
+    public function test_group_without_participation(): void {
+        $this->resetAfterTest();
+        $s = $this->create_group_scenario();
+        $cmid = (int)$s->cm->id;
+        $dg = $this->getDataGenerator();
+        $chat = $dg->create_group(['courseid' => $s->course->id, 'participation' => 0]);
+        foreach ([$s->tutor, $s->students[0]] as $user) {
+            $dg->create_group_member(['groupid' => $chat->id, 'userid' => $user->id]);
+        }
+        $this->assertSame([], $this->ws($s->tutor, 'get_manifest', ['cmid' => $cmid])['data']['students']);
+        $result = $this->ws($s->tutor, 'get_submission', ['cmid' => $cmid, 'userid' => (int)$s->students[0]->id]);
+        $this->assertSame('error:notparticipant', $result['exception']->errorcode);
+        $this->setUser($s->tutor);
+        $cms = [$s->cm->instance => get_fast_modinfo($s->course)->get_cm($cmid)];
+        $this->getDataGenerator()->get_plugin_generator('local_gradeflow')->submit($s->cm, $s->students[0]);
+        $this->assertSame(['submitted' => 0, 'graded' => 0, 'pending' => 0], local\progress::counts($cms)[$s->cm->instance]);
+    }
+
+    /**
+     * With blind marking, nothing that the workspace receives names the learner, not even a name in the feedback of a file.
+     */
+    public function test_blind_marking_hides_names(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $s = $this->create_group_scenario();
+        $DB->set_field('assign', 'blindmarking', 1, ['id' => $s->cm->instance]);
+        $DB->set_field('course_modules', 'groupmode', NOGROUPS, ['id' => $s->cm->id]);
+        rebuild_course_cache($s->course->id, true);
+        $this->getDataGenerator()->get_plugin_generator('local_gradeflow')->submit($s->cm, $s->students[0]);
+        $cmid = (int)$s->cm->id;
+        $userid = (int)$s->students[0]->id;
+        $answers = [
+            $this->ws($s->tutor, 'get_manifest', ['cmid' => $cmid]),
+            $this->ws($s->tutor, 'get_submission', ['cmid' => $cmid, 'userid' => $userid]),
+            $this->ws($s->tutor, 'save_grade', ['cmid' => $cmid, 'userid' => $userid, 'grade' => '60']),
+        ];
+        foreach ($answers as $answer) {
+            $this->assertFalse($answer['error'], json_encode($answer));
+            foreach (['Lena', 'Müller', $s->students[0]->username, $s->students[0]->email] as $name) {
+                $this->assertStringNotContainsString($name, json_encode($answer, JSON_UNESCAPED_UNICODE));
+            }
+        }
     }
 }

@@ -36,6 +36,10 @@ class quiz_mastery_task extends \core\task\adhoc_task {
      * Run.
      */
     public function execute() {
+        if (!get_config('local_pulseboard', 'enabled')) {
+            // Switched off after the attempt was handed in.
+            return;
+        }
         $attemptid = (int)($this->get_custom_data()->attemptid ?? 0);
         $rows = \local_pulseboard\mastery_service::from_quiz_attempt($attemptid);
         mtrace("Quiz attempt $attemptid: $rows Bloom mastery rows.");

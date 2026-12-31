@@ -432,7 +432,9 @@ final class dashboard {
     public static function rollup(int $categoryid): array {
         global $DB;
         $cache = \cache::make('local_pulseboard', 'department_rollups');
-        $cached = $cache->get($categoryid);
+        // The names of courses can differ between languages.
+        $key = $categoryid . '_' . current_language();
+        $cached = $cache->get($key);
         if ($cached !== false) {
             return $cached;
         }
@@ -493,7 +495,7 @@ final class dashboard {
             $levels[$level] = isset($levelvalues[$level]) ? array_sum($levelvalues[$level]) / count($levelvalues[$level]) : null;
         }
         $result = ['courses' => $rows, 'totals' => $totals, 'hidden' => $hidden, 'levels' => $levels, 'k' => $k];
-        $cache->set($categoryid, $result);
+        $cache->set($key, $result);
         return $result;
     }
 

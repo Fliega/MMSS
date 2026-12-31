@@ -26,6 +26,7 @@
 require(__DIR__ . '/../../config.php');
 require_once($CFG->libdir . '/adminlib.php');
 
+use local_courseforge\schema_validator;
 use local_courseforge\template_manager;
 
 $id = optional_param('id', 0, PARAM_INT);
@@ -58,7 +59,7 @@ if ($template && $action === 'delete') {
     }
     echo $OUTPUT->header();
     echo $OUTPUT->confirm(
-        get_string('confirmdeletetemplate', 'local_courseforge', format_string($template->name)),
+        get_string('confirmdeletetemplate', 'local_courseforge', s(schema_validator::text($template->name, 255))),
         new moodle_url($url, ['id' => $id, 'action' => 'delete', 'confirm' => 1, 'sesskey' => sesskey()]),
         $url
     );
@@ -91,8 +92,8 @@ $rows = [];
 foreach (template_manager::list((int)$USER->id, $cangovern) as $t) {
     $editable = template_manager::can_edit($t, (int)$USER->id);
     $rows[] = [
-        'name' => format_string($t->name, true, ['escape' => false]),
-        'category' => format_string((string)$t->category, true, ['escape' => false]),
+        'name' => schema_validator::text($t->name, 255),
+        'category' => schema_validator::text($t->category, 100),
         'model' => get_string('model_' . $t->pedagogymodel, 'local_courseforge'),
         'visibility' => get_string('visibility_' . $t->visibility, 'local_courseforge'),
         'usage' => (int)$t->usagecount,

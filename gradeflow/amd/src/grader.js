@@ -17,22 +17,21 @@
  * Keyboard driven grading workspace.
  *
  * @module     local_gradeflow/grader
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 /* eslint-disable no-nested-ternary */
 
-import Ajax from 'core/ajax';
 import Templates from 'core/templates';
 import Notification from 'core/notification';
 import Pending from 'core/pending';
 import {add as addToast} from 'core/toast';
 import {getStrings} from 'core/str';
 import {draftKey, keep, forget, recover} from 'local_gradeflow/drafts';
+import {call, explain, prepare, report} from 'local_gradeflow/request';
 
-const call = (methodname, args) => Promise.resolve(Ajax.call([{methodname, args}])[0]);
 const render = (name, context) => Promise.resolve(Templates.renderForPromise(name, context));
 
 /** @var {Number} Upper limit of prefetched PDF bytes kept in memory. */
@@ -41,13 +40,29 @@ const PDFCACHEBYTES = 150 * 1024 * 1024;
 /** @var {Number} Milliseconds after which a submission loaded ahead is loaded again: the learner may have changed it. */
 const MAXAGE = 5 * 60 * 1000;
 
+/** @var {Number} Milliseconds for a feedback draft. The server gives up after five minutes and then says why. */
+const DRAFTLIMIT = 330 * 1000;
+
 const STRINGS = [
     'saved', 'savedgrade', 'progresstext', 'draftrestored', 'drafting', 'drafted', 'snippetadded', 'snippetdeleted',
     'noteadded', 'notedeleted', 'prefssaved', 'rubrictotal', 'status_submitted', 'status_draft', 'status_new',
     'status_reopened', 'notetype_note', 'notetype_praise', 'notetype_issue', 'scope_personal', 'scope_course',
     'scope_site', 'graded', 'notsubmitted', 'allgraded', 'draftoutdated', 'draftedother',
-    'notsaved',
+    'notsaved', 'savedpartly', 'draftbusy',
 ];
+
+/**
+ * Whether two states of the form say the same.
+ *
+ * @param {Object} a
+ * @param {Object} b
+ * @returns {Boolean}
+ */
+const sameState = (a, b) => {
+    const flat = (state) => JSON.stringify([Object.entries(state.levels || {}).sort(), state.grade ?? '', state.feedback || '',
+        (state.note || '').trim()]);
+    return flat(a) === flat(b);
+};
 
 /**
  * Workspace state and behaviour.
@@ -66,14 +81,17 @@ class Workspace {
         this.index = -1;
         // Position of the learner who was asked for last, while the page may still show the one before.
         this.wanted = -1;
-        this.saving = false;
-        this.drafting = false;
+        // Learners whose grade is on its way, and other actions that must not run twice.
+        this.saving = new Set();
+        this.busy = new Set();
+        this.drafting = null;
         this.cache = new Map();
         this.pdfs = new Map();
         this.pdfbytes = 0;
         this.current = null;
         this.criterion = 0;
         this.searchTimer = null;
+        this.searches = 0;
         this.region = (name) => root.querySelector(`[data-region="lgf-${name}"]`);
     }
 
@@ -194,10 +212,15 @@ class Workspace {
                 // The grader went on to somebody else while this one was loading.
                 return;
             }
+            // A snippet belongs to the comment bank and not to a learner, so it stays while the grader moves on.
+            const snippet = this.region('newsnippet')?.value ?? '';
             this.index = index;
             this.current = data;
             await Templates.replaceNodeContents(panel, html, js);
             this.criterion = 0;
+            this.region('newsnippet').value = snippet;
+            data.stored = this.formState();
+            this.saveButton().disabled = this.saving.has(data.userid);
             this.restoreDraft();
             this.updateTotal();
             this.highlightCohort();
@@ -210,7 +233,7 @@ class Workspace {
             if (this.wanted === index) {
                 this.wanted = this.index;
             }
-            Notification.exception(e);
+            report(e);
         } finally {
             panel.setAttribute('aria-busy', 'false');
             pending.resolve();
@@ -339,7 +362,7 @@ class Workspace {
     /**
      * Collect the form state.
      *
-     * @returns {{levels: Object, grade: String, feedback: String}}
+     * @returns {{levels: Object, grade: String, feedback: String, note: String}}
      */
     formState() {
         const form = this.region('gradeform');
@@ -348,7 +371,38 @@ class Workspace {
             levels[r.closest('[data-criterion]').dataset.criterion] = parseInt(r.value, 10);
         });
         const grade = form.querySelector('[name=grade]');
-        return {levels, grade: grade ? grade.value : '', feedback: form.querySelector('[name=feedback]').value};
+        return {levels, grade: grade ? grade.value : '', feedback: form.querySelector('[name=feedback]').value,
+            note: this.region('notetext').value};
+    }
+
+    /**
+     * @returns {HTMLButtonElement} Button that saves the grade of the open learner.
+     */
+    saveButton() {
+        return this.region('gradeform').querySelector('[data-action="lgf-save"]');
+    }
+
+    /**
+     * Run an action once, however often it is asked for while it is still running.
+     *
+     * @param {String} name
+     * @param {Function} action
+     * @returns {Promise}
+     */
+    async once(name, action) {
+        if (this.busy.has(name)) {
+            return;
+        }
+        this.busy.add(name);
+        const pending = new Pending('local_gradeflow/' + name);
+        try {
+            await action();
+        } catch (e) {
+            report(e);
+        } finally {
+            this.busy.delete(name);
+            pending.resolve();
+        }
     }
 
     /**
@@ -358,9 +412,14 @@ class Workspace {
      * @param {Object} state Form state.
      */
     storeDraft(student = this.current, state = this.formState()) {
+        if (sameState(state, student.stored)) {
+            this.clearDraft(student.userid);
+            return;
+        }
         try {
             const draft = JSON.stringify({
-                levels: state.levels, grade: state.grade, feedback: state.feedback, time: Date.now(),
+                levels: state.levels, grade: state.grade, feedback: state.feedback, note: state.note,
+                time: Date.now(),
                 gradetime: student.gradetime,
             });
             keep(this.draftKey(student.userid), draft);
@@ -404,6 +463,7 @@ class Workspace {
             grade.value = draft.grade;
         }
         form.querySelector('[name=feedback]').value = draft.feedback || '';
+        this.region('notetext').value = draft.note || '';
         const outdated = draft.gradetime === undefined ? draft.time / 1000 < this.current.gradetime
             : draft.gradetime !== this.current.gradetime;
         this.region('saved').textContent = outdated ? this.str.draftoutdated : this.str.draftrestored;
@@ -463,7 +523,7 @@ class Workspace {
         const grade = form.querySelector('[name=grade]');
         if (grade) {
             const value = grade.value.trim().replace(',', '.');
-            const bad = value !== '' && (isNaN(Number(value)) || Number(value) < 0 || Number(value) > this.config.maxgrade);
+            const bad = value !== '' && (!/^(\d+\.?\d*|\.\d+)$/.test(value) || Number(value) > this.config.maxgrade);
             grade.classList.toggle('is-invalid', bad);
             grade.setAttribute('aria-invalid', bad ? 'true' : 'false');
             if (bad && valid) {
@@ -471,16 +531,16 @@ class Workspace {
                 valid = false;
             }
         }
-        if (!valid || this.saving) {
-            return;
-        }
         // The grader may open somebody else before the answer comes.
         const student = this.current;
         const index = this.index;
-        this.saving = true;
+        if (!valid || this.saving.has(student.userid)) {
+            return;
+        }
+        this.saving.add(student.userid);
         const pending = new Pending('local_gradeflow/save');
-        const button = form.querySelector('[data-action="lgf-save"]');
-        button.disabled = true;
+        this.saveButton().disabled = true;
+        this.storeDraft(student, state);
         try {
             const result = await call('local_gradeflow_save_grade', {
                 cmid: this.config.cmid,
@@ -490,9 +550,13 @@ class Workspace {
                 feedback: state.feedback,
                 gradetime: student.gradetime,
             });
-            this.clearDraft(student.userid);
+            // Whatever was typed while the grade was on its way is newer than what was saved.
+            const newest = this.current === student ? this.formState() : this.readDraft(student.userid) ?? state;
+            const complete = sameState(newest, {...state, note: ''});
             this.cache.delete(student.userid);
             student.gradetime = result.gradetime;
+            student.stored = {...state, note: ''};
+            this.storeDraft(student, newest);
             this.students[index].graded = result.graded;
             this.renderCohort();
             this.highlightCohort();
@@ -504,8 +568,8 @@ class Workspace {
             if (this.wanted !== index) {
                 return;
             }
-            this.region('saved').textContent = this.str.saved;
-            if (this.prefs.autoadvance) {
+            this.region('saved').textContent = complete ? this.str.saved : this.str.savedpartly;
+            if (complete && this.prefs.autoadvance) {
                 const next = this.students.findIndex((s, i) => i > index && this.isOpen(s));
                 if (next >= 0) {
                     await this.open(next);
@@ -514,7 +578,6 @@ class Workspace {
                 }
             }
         } catch (e) {
-            this.storeDraft(student, state);
             if (e.errorcode === 'error:gradechanged') {
                 // Saving again replaces the other grade, now that the grader knows about it.
                 this.cache.delete(student.userid);
@@ -524,11 +587,13 @@ class Workspace {
                 safe.textContent = e.message;
                 Notification.alert(this.str.notsaved, safe.innerHTML);
             } else {
-                Notification.exception(e);
+                report(e);
             }
         } finally {
-            this.saving = false;
-            button.disabled = false;
+            this.saving.delete(student.userid);
+            if (this.current.userid === student.userid) {
+                this.saveButton().disabled = false;
+            }
             pending.resolve();
         }
     }
@@ -540,17 +605,19 @@ class Workspace {
      * @returns {Promise}
      */
     async loadSnippets(query) {
+        const search = ++this.searches;
         try {
             const result = await call('local_gradeflow_list_comments', {cmid: this.config.cmid, query});
             const comments = result.comments.map(c => ({...c, scopelabel: this.str['scope_' + c.scope],
                 fromcourseforge: c.source === 'courseforge'}));
             const {html, js} = await render('local_gradeflow/snippets', {comments, hascomments: comments.length > 0});
-            const list = this.region('snippets');
-            if (list) {
-                await Templates.replaceNodeContents(list, html, js);
+            // Answers can overtake each other. Only the last search counts.
+            if (search === this.searches) {
+                await Templates.replaceNodeContents(this.region('snippets'), html, js);
             }
         } catch (e) {
-            Notification.exception(e);
+            // The comment bank is only an aid, so its message stays in its own place.
+            this.region('snippets').textContent = explain(e);
         }
     }
 
@@ -579,12 +646,13 @@ class Workspace {
      * @returns {Promise}
      */
     async draft() {
-        if (this.drafting) {
-            return;
-        }
-        this.drafting = true;
         // An answer can take minutes. It must reach the learner it was written for.
         const student = this.current;
+        if (this.drafting) {
+            this.region('draftstate').textContent = this.str.draftbusy.replace('{$a}', () => this.drafting.label);
+            return;
+        }
+        this.drafting = student;
         const pending = new Pending('local_gradeflow/draft');
         const state = this.formState();
         const out = this.region('draftstate');
@@ -594,7 +662,7 @@ class Workspace {
             const result = await call('local_gradeflow_draft_feedback', {
                 cmid: this.config.cmid, userid: this.current.userid, levels: JSON.stringify(state.levels), notes,
                 snippets: JSON.stringify([]),
-            });
+            }, DRAFTLIMIT);
             const join = (text) => (text.trim() ? text.trim() + '\n\n' + result.text : result.text);
             if (this.current.userid === student.userid) {
                 const field = this.region('gradeform').querySelector('[name=feedback]');
@@ -610,9 +678,9 @@ class Workspace {
             }
         } catch (e) {
             this.region('draftstate').textContent = '';
-            Notification.exception(e);
+            report(e);
         } finally {
-            this.drafting = false;
+            this.drafting = null;
             pending.resolve();
         }
     }
@@ -630,16 +698,47 @@ class Workspace {
             return;
         }
         this.current.notes = notes;
-        const state = this.formState();
         const fileindex = Math.max(0, [...this.root.querySelectorAll('[data-action="lgf-file"]')]
             .findIndex(b => b.getAttribute('aria-pressed') === 'true'));
         const {html, js} = await render('local_gradeflow/student', this.context(this.current, fileindex));
+        if (this.current.userid !== student.userid) {
+            return;
+        }
+        this.replacePart('[data-region="lgf-notes"]', html, js);
+    }
+
+    /**
+     * Replace one part of the panel. Everything else stays, also what is being typed at this moment.
+     *
+     * @param {String} selector
+     * @param {String} html The whole panel.
+     * @param {String} js
+     */
+    replacePart(selector, html, js) {
         const tmp = document.createElement('div');
         tmp.innerHTML = html;
-        this.region('notes').replaceWith(tmp.querySelector('[data-region="lgf-notes"]'));
-        Templates.runTemplateJS(js);
-        // The form keeps its state because only the list is replaced.
-        this.region('gradeform').querySelector('[name=feedback]').value = state.feedback;
+        Templates.replaceNode(this.root.querySelector(selector), tmp.querySelector(selector).outerHTML, js);
+    }
+
+    /**
+     * Take a note out of the unsaved work once it is stored, unless something else was typed since then.
+     *
+     * @param {Object} student
+     * @param {String} text
+     */
+    noteStored(student, text) {
+        if (this.current.userid === student.userid) {
+            const input = this.region('notetext');
+            if (input.value.trim() === text) {
+                input.value = '';
+            }
+            this.storeDraft();
+            return;
+        }
+        const draft = this.readDraft(student.userid);
+        if (draft && (draft.note || '').trim() === text) {
+            this.storeDraft(student, {...draft, note: ''});
+        }
     }
 
     /**
@@ -657,15 +756,13 @@ class Workspace {
         const student = this.current;
         const pageinput = this.region('page');
         const page = pageinput ? parseInt(pageinput.value, 10) || 0 : 0;
-        try {
+        await this.once('addnote', async() => {
             const result = await call('local_gradeflow_save_note', {cmid: this.config.cmid, userid: student.userid,
                 page, type: this.region('notetype').value, text});
-            input.value = '';
+            this.noteStored(student, text);
             await this.refreshNotes(student, result.notes);
             addToast(this.str.noteadded);
-        } catch (e) {
-            Notification.exception(e);
-        }
+        });
     }
 
     /**
@@ -769,7 +866,7 @@ class Workspace {
             }
         });
         this.root.addEventListener('input', (e) => {
-            if (e.target.name === 'feedback' || e.target.name === 'grade') {
+            if (e.target.name === 'feedback' || e.target.name === 'grade' || e.target.dataset.region === 'lgf-notetext') {
                 this.storeDraft();
             } else if (e.target.dataset.region === 'lgf-search') {
                 clearTimeout(this.searchTimer);
@@ -780,7 +877,7 @@ class Workspace {
     }
 
     /**
-     * Keyboard shortcuts. Typing in a field only reacts to Ctrl/Cmd+Enter and Escape.
+     * Keyboard shortcuts. Typing in a field only reacts to Ctrl/Cmd+Enter, Enter and Escape.
      *
      * @param {KeyboardEvent} e
      */
@@ -790,38 +887,76 @@ class Workspace {
         }
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
             e.preventDefault();
-            this.save();
+            if (!e.repeat) {
+                // A key held down would save one learner after the other.
+                this.save();
+            }
             return;
         }
-        const typing = e.target.closest('input:not([type=radio]), textarea, select, [contenteditable]');
-        if (e.key === 'Escape' && typing) {
-            e.target.blur();
+        if (e.target.closest('input:not([type=radio]), textarea, select, [contenteditable]')) {
+            if (e.key === 'Escape') {
+                e.target.blur();
+            } else if (e.key === 'Enter' && !e.isComposing && this.enter(e.target)) {
+                e.preventDefault();
+            }
             return;
         }
-        if (typing || e.altKey || e.ctrlKey || e.metaKey) {
-            return;
+        if (!e.altKey && !e.ctrlKey && !e.metaKey && this.shortcut(e.key, e.repeat)) {
+            e.preventDefault();
         }
-        if (e.key === 'j' || e.key === 'J') {
-            e.preventDefault();
-            this.open(this.wanted + 1);
-        } else if (e.key === 'k' || e.key === 'K') {
-            e.preventDefault();
-            this.open(this.wanted - 1);
-        } else if (e.key === ']') {
-            e.preventDefault();
-            this.moveCriterion(1);
-        } else if (e.key === '[') {
-            e.preventDefault();
-            this.moveCriterion(-1);
-        } else if (/^[1-9]$/.test(e.key) && this.config.hasrubric) {
-            e.preventDefault();
-            this.selectLevel(parseInt(e.key, 10));
-        } else if (e.key === '/') {
-            e.preventDefault();
-            const bank = this.region('bank');
-            bank.open = true;
-            this.region('search').focus();
+    }
+
+    /**
+     * Run the action of a single key.
+     *
+     * @param {String} name Name of the key.
+     * @param {Boolean} held Whether the key is held down.
+     * @returns {Boolean} Whether the key has an action.
+     */
+    shortcut(name, held) {
+        const actions = {
+            'j': () => this.open(this.wanted + 1),
+            'k': () => this.open(this.wanted - 1),
+            ']': () => this.moveCriterion(1),
+            '[': () => this.moveCriterion(-1),
+            '/': () => {
+                this.region('bank').open = true;
+                this.region('search').focus();
+            },
+        };
+        const lower = name.toLowerCase();
+        if (Object.hasOwn(actions, lower)) {
+            actions[lower]();
+            return true;
         }
+        if (!/^[1-9]$/.test(name) || !this.config.hasrubric) {
+            return false;
+        }
+        if (!held) {
+            // A key held down would fill in all criteria that follow.
+            this.selectLevel(parseInt(name, 10));
+        }
+        return true;
+    }
+
+    /**
+     * Enter in a small field does what the button beside it does. Otherwise it would send the form around it, which saves the
+     * grade and opens the next learner.
+     *
+     * @param {HTMLElement} field
+     * @returns {Boolean} Whether the key was used.
+     */
+    enter(field) {
+        const actions = {
+            'lgf-newsnippet': () => this.addSnippet(),
+            'lgf-notetext': () => this.addNote(),
+            'lgf-search': () => null,
+        };
+        const action = actions[field.dataset?.region];
+        if (action) {
+            action();
+        }
+        return Boolean(action);
     }
 
     /**
@@ -830,23 +965,13 @@ class Workspace {
      * @param {Number} index
      */
     async switchFile(index) {
-        const state = this.formState();
-        const {html, js} = await render('local_gradeflow/student', this.context(this.current, index));
-        await Templates.replaceNodeContents(this.region('student'), html, js);
-        const form = this.region('gradeform');
-        Object.entries(state.levels).forEach(([crit, level]) => {
-            const input = form.querySelector(`[data-criterion="${crit}"] input[value="${level}"]`);
-            if (input) {
-                input.checked = true;
-            }
-        });
-        const grade = form.querySelector('[name=grade]');
-        if (grade) {
-            grade.value = state.grade;
+        const student = this.current;
+        const {html, js} = await render('local_gradeflow/student', this.context(student, index));
+        if (this.current !== student) {
+            return;
         }
-        form.querySelector('[name=feedback]').value = state.feedback;
-        this.updateTotal();
-        this.loadSnippets('');
+        this.replacePart('.lgf-viewer', html, js);
+        this.root.querySelector('[data-action="lgf-file"][aria-pressed="true"]').focus();
     }
 
     /**
@@ -856,13 +981,11 @@ class Workspace {
      */
     async deleteNote(id) {
         const student = this.current;
-        try {
+        await this.once('deletenote', async() => {
             await call('local_gradeflow_delete_note', {cmid: this.config.cmid, id});
             await this.refreshNotes(student, student.notes.filter(n => n.id !== id));
             addToast(this.str.notedeleted);
-        } catch (e) {
-            Notification.exception(e);
-        }
+        });
     }
 
     /**
@@ -875,14 +998,16 @@ class Workspace {
             input.focus();
             return;
         }
-        try {
+        await this.once('addsnippet', async() => {
             await call('local_gradeflow_save_comment', {cmid: this.config.cmid, text, scope: this.region('scope').value, hint: ''});
-            input.value = '';
+            // The grader may have gone on to the next learner, which brings a new field with the same text.
+            const field = this.region('newsnippet');
+            if (field.value.trim() === text) {
+                field.value = '';
+            }
             await this.loadSnippets(this.region('search').value.trim());
             addToast(this.str.snippetadded);
-        } catch (e) {
-            Notification.exception(e);
-        }
+        });
     }
 
     /**
@@ -891,13 +1016,11 @@ class Workspace {
      * @param {Number} id
      */
     async deleteSnippet(id) {
-        try {
+        await this.once('deletesnippet', async() => {
             await call('local_gradeflow_delete_comment', {cmid: this.config.cmid, id});
             await this.loadSnippets(this.region('search').value.trim());
             addToast(this.str.snippetdeleted);
-        } catch (e) {
-            Notification.exception(e);
-        }
+        });
     }
 
     /**
@@ -906,7 +1029,7 @@ class Workspace {
      * @param {HTMLFormElement} form
      */
     async savePrefs(form) {
-        try {
+        await this.once('prefs', async() => {
             this.prefs = await call('local_gradeflow_save_prefs', {
                 autoadvance: form.querySelector('[name=autoadvance]').checked,
                 aitone: form.querySelector('[name=aitone]').value,
@@ -914,9 +1037,7 @@ class Workspace {
             });
             form.querySelector('[name=prefetchcount]').value = this.prefs.prefetchcount;
             addToast(this.str.prefssaved);
-        } catch (e) {
-            Notification.exception(e);
-        }
+        });
     }
 }
 
@@ -939,9 +1060,13 @@ export const init = async() => {
         });
         // A browser that never answers does not hold up the page.
         await Promise.race([recover(), new Promise(resolve => window.setTimeout(resolve, 2000))]);
+        await prepare();
         await new Workspace(root, str).start();
     } catch (e) {
-        Notification.exception(e);
+        const panel = root.querySelector('[data-region="lgf-student"]');
+        panel.textContent = explain(e);
+        panel.setAttribute('aria-busy', 'false');
+        report(e);
     } finally {
         pending.resolve();
     }

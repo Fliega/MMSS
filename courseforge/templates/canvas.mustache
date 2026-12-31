@@ -26,7 +26,7 @@
 
     Example context (json):
     {
-        "blueprintid": 4, "editable": true, "canforge": true, "generated": true, "document": "{}", "hassource": true,
+        "blueprintid": 4, "editable": true, "canforge": true, "generated": true, "document": "{}", "version": "", "hassource": true,
         "counts": {"sections": 1, "activities": 1, "questions": 1, "rubrics": 1, "total": 3},
         "sections": [{"index": 0, "number": 1, "path": "sections.0", "title": "Einführung", "summary": "Overview",
             "first": true, "last": true, "activitycount": 1, "questioncount": 1, "hasactivities": true, "hasquestions": true,
@@ -53,7 +53,7 @@
             </div>
         {{/generated}}
         {{#generated}}
-        <div hidden data-region="lcf-document" data-document="{{document}}"></div>
+        <div hidden data-region="lcf-document" data-document="{{document}}" data-version="{{version}}"></div>
         <div class="lcf-tabs border-bottom mb-3" role="tablist">
             <button type="button" class="btn btn-link lcf-tab active" role="tab" aria-selected="true" aria-controls="lcf-pane-structure-{{uniqid}}" data-lcf-tab="structure" id="lcf-tab-structure-{{uniqid}}">{{#str}} tab_structure, local_courseforge {{/str}} <span class="badge text-bg-light">{{counts.sections}}</span></button>
             <button type="button" class="btn btn-link lcf-tab" role="tab" aria-selected="false" aria-controls="lcf-pane-questions-{{uniqid}}" data-lcf-tab="questions" id="lcf-tab-questions-{{uniqid}}" tabindex="-1">{{#str}} tab_questions, local_courseforge {{/str}} <span class="badge text-bg-light">{{counts.questions}}</span></button>
@@ -132,7 +132,7 @@
                         <li class="lcf-answer d-flex gap-2 align-items-start mb-1 {{#correct}}lcf-answer--correct{{/correct}}">
                             <span class="badge {{#correct}}text-bg-success{{/correct}}{{^correct}}{{#partial}}text-bg-warning{{/partial}}{{^partial}}text-bg-light{{/partial}}{{/correct}}" title="{{#str}} fraction, local_courseforge {{/str}}">{{percent}}%</span>
                             <div class="flex-grow-1">
-                                <input type="text" class="form-control form-control-sm" value="{{text}}" data-path="{{path}}.text" data-type="html" aria-label="{{#str}} answer, local_courseforge {{/str}}" {{^editable}}disabled{{/editable}}>
+                                <input type="text" class="form-control form-control-sm" value="{{text}}" data-path="{{path}}.text" {{#html}}data-type="html"{{/html}} aria-label="{{#str}} answer, local_courseforge {{/str}}" {{^editable}}disabled{{/editable}}>
                                 <input type="text" class="form-control form-control-sm mt-1 text-body-secondary" value="{{feedback}}" data-path="{{path}}.feedback" aria-label="{{#str}} feedback, local_courseforge {{/str}}" placeholder="{{#str}} feedback, local_courseforge {{/str}}" {{^editable}}disabled{{/editable}}>
                             </div>
                         </li>
@@ -196,12 +196,14 @@
             </div>
             {{/hasmapping}}
         </div>
-        {{#canforge}}
+        {{#editable}}
         <div class="lcf-actionbar d-flex flex-wrap gap-2 justify-content-end border-top pt-3 mt-3">
             <button type="button" class="btn btn-outline-primary" data-action="lcf-save">{{#str}} savechanges {{/str}}</button>
+            {{#canforge}}
             <button type="button" class="btn btn-success" data-action="lcf-forge">{{#str}} forge, local_courseforge {{/str}}</button>
+            {{/canforge}}
         </div>
-        {{/canforge}}
+        {{/editable}}
         {{/generated}}
     </div>
 </section>

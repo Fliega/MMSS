@@ -50,7 +50,8 @@ class blueprint_form extends \moodleform {
         $mform->setType('courseid', PARAM_INT);
 
         $mform->addElement('text', 'title', get_string('blueprinttitle', 'local_courseforge'), ['size' => 60]);
-        $mform->setType('title', PARAM_TEXT);
+        // Cleaned when it is stored, like the instructions below.
+        $mform->setType('title', PARAM_RAW_TRIMMED);
         $mform->addRule('title', null, 'required', null, 'client');
         $mform->addRule('title', get_string('maximumchars', '', 255), 'maxlength', 255, 'client');
 
@@ -129,7 +130,7 @@ class blueprint_form extends \moodleform {
      */
     public function validation($data, $files) {
         $errors = parent::validation($data, $files);
-        if (trim($data['title'] ?? '') === '') {
+        if (\local_courseforge\schema_validator::text($data['title'] ?? '', 255) === '') {
             $errors['title'] = get_string('required');
         }
         if (empty(array_filter((array)($data['outputs'] ?? [])))) {

@@ -18,7 +18,7 @@
  * Grading workspace of one assignment.
  *
  * @package    local_gradeflow
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -79,6 +79,8 @@ if ($reason = $assignment->unsupported()) {
     echo $OUTPUT->notification(get_string($reason, 'local_gradeflow') . ' '
         . html_writer::link($grader, get_string('coregrading', 'local_gradeflow')), 'warning', false);
 }
+// Somebody who teaches two groups could only reach the one that was opened last.
+groups_print_activity_menu($cm, $PAGE->url);
 echo $OUTPUT->render_from_template('local_gradeflow/workspace', [
     'name' => $cm->get_formatted_name(['escape' => false]),
     'config' => json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT),

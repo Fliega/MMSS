@@ -6,6 +6,19 @@
 -->
 # PulseBoard change log
 
+## 1.1.2 (2027-01-01)
+
+- In separate groups, a group without participation, which only exists for messages, opened the figures of its members to a tutor.
+- An ended login or a server that does not answer: the text of a nudge stays, and a message says what happened. It is sent once.
+- The short form of a nudge kept no text after a "<", as in "n<30".
+- Alerts and digests come in the language of the person who reads them.
+- People who have left the course no longer come back into the mastery figures with the nightly run.
+- Of two attempts of a student, the later one counts in every order of the background tasks.
+- Entries of people whose account was deleted before the hourly run are left out.
+- The first run after installation reads only the chosen number of days, also on a site that was quiet for weeks.
+- Waiting tasks stop when PulseBoard is switched off.
+- The subject of a digest no longer says "Weekly" for the ones that come every two or four weeks.
+
 ## 1.1.1 (2026-12-31)
 
 - The factor *grades* compares the course total with the maximum of the work that was marked, as the gradebook does. It used the maximum of the whole course, so that
