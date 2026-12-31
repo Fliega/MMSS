@@ -10,7 +10,7 @@ Turn a syllabus, slides or a PDF into a draft of a Moodle course: sections, page
 
 ## Description
 
-`Local plugin` `local/courseforge`
+`Local plugin [local/courseforge]`
 
 Upload your slides or your script, and get a first draft of the course that you then correct. CourseForge uses the AI provider set up in your Moodle. It is one of three plugins in the Modular Studio Suite, and each works alone.
 

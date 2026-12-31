@@ -10,7 +10,7 @@ Learning analytics for Moodle 4.5 to 5.3: see which students have stopped coming
 
 ## Description
 
-`Local plugin` `local/pulseboard`
+`Local plugin [local/pulseboard]`
 
 Who has stopped coming to the course, and since when? PulseBoard shows teachers a short list of students to ask how things are going, with the reasons beside each name. It is part of the Modular Studio Suite and works alone.
 

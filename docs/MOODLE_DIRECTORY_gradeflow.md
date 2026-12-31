@@ -10,7 +10,7 @@ Faster marking of Moodle assignments: submission and rubric side by side, keyboa
 
 ## Description
 
-`Local plugin` `local/gradeflow`
+`Local plugin [local/gradeflow]`
 
 The submission on one side, the rubric on the other, and the next student with one key. GradeFlow is a second grading page for Moodle assignments with many submissions. It is part of the Modular Studio Suite and works alone.
 
