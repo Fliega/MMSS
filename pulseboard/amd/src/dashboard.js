@@ -22,13 +22,13 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import Ajax from 'core/ajax';
-import Notification from 'core/notification';
 import Pending from 'core/pending';
 import {add as addToast} from 'core/toast';
 import {getString} from 'core/str';
+import {call, prepare, report} from 'local_pulseboard/request';
 
-const call = (methodname, args) => Promise.resolve(Ajax.call([{methodname, args}])[0]);
+/** @var {Number} Milliseconds for sending messages. The mail server is asked once per student. */
+const SENDLIMIT = 180 * 1000;
 
 /**
  * Change the digest frequency, or switch it off.
@@ -49,7 +49,7 @@ const setDigest = async(root, select) => {
         addToast(await getString(result.subscribed ? 'digest_on' : 'digest_off', 'local_pulseboard'));
     } catch (e) {
         select.value = previous;
-        Notification.exception(e);
+        report(e);
     } finally {
         select.disabled = false;
         pending.resolve();
@@ -63,6 +63,11 @@ const setDigest = async(root, select) => {
  * @param {HTMLFormElement} form
  */
 const sendNudge = async(root, form) => {
+    const button = form.querySelector('[type=submit]');
+    if (button.disabled) {
+        // The messages are on their way.
+        return;
+    }
     const selected = [...root.querySelectorAll('input[name="lpb-student"]:checked')].map(i => parseInt(i.value, 10));
     const field = form.querySelector('[name=message]');
     const invalid = !selected.length || !field.value.trim();
@@ -73,20 +78,19 @@ const sendNudge = async(root, form) => {
         return;
     }
     const pending = new Pending('local_pulseboard/nudge');
-    const button = form.querySelector('[type=submit]');
     button.disabled = true;
     try {
         const result = await call('local_pulseboard_send_nudge', {
             courseid: parseInt(root.dataset.courseid, 10),
             userids: selected,
             message: field.value.trim(),
-        });
+        }, SENDLIMIT);
         addToast(await getString('nudge_result', 'local_pulseboard', {sent: result.sent.length, skipped: result.skipped.length}));
         root.querySelectorAll('input[name="lpb-student"], [data-action="lpb-selectall"]').forEach(i => {
             i.checked = false;
         });
     } catch (e) {
-        Notification.exception(e);
+        report(e);
     } finally {
         button.disabled = false;
         pending.resolve();
@@ -101,6 +105,8 @@ export const init = () => {
     if (!root) {
         return;
     }
+    // The messages about a lost connection have to be there before the connection is lost.
+    prepare().catch(report);
     root.addEventListener('change', (e) => {
         if (e.target.dataset.action === 'lpb-digest') {
             setDigest(root, e.target);

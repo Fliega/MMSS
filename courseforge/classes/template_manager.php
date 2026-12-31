@@ -53,7 +53,7 @@ final class template_manager {
         );
         $options = [];
         foreach ($records as $r) {
-            $options[(int)$r->id] = format_string($r->category ? $r->category . ': ' . $r->name : $r->name);
+            $options[(int)$r->id] = s(schema_validator::text($r->category ? $r->category . ': ' . $r->name : $r->name, 400));
         }
         return $options;
     }
@@ -87,8 +87,8 @@ final class template_manager {
     public static function save(\stdClass $data): int {
         global $DB, $USER;
         $record = (object)[
-            'name' => \core_text::substr(trim($data->name), 0, 255),
-            'category' => \core_text::substr(trim((string)($data->category ?? '')), 0, 100),
+            'name' => schema_validator::text($data->name, 255),
+            'category' => schema_validator::text($data->category ?? '', 100),
             'systemprompt' => trim($data->systemprompt),
             'pedagogymodel' => in_array($data->pedagogymodel ?? '', prompt_builder::MODELS) ? $data->pedagogymodel : 'bloom',
             'visibility' => ($data->visibility ?? '') === 'system' ? 'system' : 'private',

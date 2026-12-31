@@ -18,7 +18,7 @@
  * English language strings for local_gradeflow.
  *
  * @package    local_gradeflow
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -54,6 +54,7 @@ $string['criterion'] = 'Criterion';
 $string['criterionmeans'] = 'Mean points per criterion';
 $string['discuss'] = 'Discuss';
 $string['download'] = 'Download file';
+$string['draftbusy'] = 'The draft for {$a} is still being written. Try again when it is ready.';
 $string['drafted'] = 'Draft added. Read and adjust it before saving.';
 $string['draftedother'] = 'The feedback draft for {$a} is ready. You find it when you open this learner again.';
 $string['draftfeedback'] = 'Draft feedback';
@@ -65,6 +66,7 @@ $string['enabled_desc'] = 'When off, GradeFlow adds no navigation and its pages 
 $string['error:aidisabled'] = 'AI feedback drafts are switched off.';
 $string['error:aifailed'] = 'The AI provider could not draft feedback: {$a}';
 $string['error:busy'] = 'Somebody else is saving a grade for this learner right now. Try again in a moment.';
+$string['error:connection'] = 'The server cannot be reached, so this did not work. What you typed is still on this page. Try again in a moment.';
 $string['error:disabled'] = 'GradeFlow is switched off on this site.';
 $string['error:gradechanged'] = 'Somebody else changed the grade or feedback of this learner while you had it open. The grade is now {$a->grade}, given by {$a->grader}. Yours was not saved, but your entries are still in the form. Save again to replace the other grade.';
 $string['error:gradelocked'] = 'The grade of this learner cannot be changed: it is locked or overridden in the gradebook, or already released. Your grade was not saved.';
@@ -80,8 +82,10 @@ $string['error:ratelimit'] = 'You have reached the limit of {$a} AI drafts per h
 $string['error:rubricincomplete'] = 'Select a level for every rubric criterion.';
 $string['error:scale'] = 'This assignment is graded with a scale, which GradeFlow cannot save.';
 $string['error:selectlevel'] = 'Select a level.';
+$string['error:session'] = 'You are no longer logged in, so this did not work. What you typed is still on this page. Log in again in another tab, then come back here and try once more.';
 $string['error:sitecommentsoff'] = 'Site-wide snippets are not allowed here.';
 $string['error:snippetlength'] = 'Snippets need between 1 and 2000 characters.';
+$string['error:timeout'] = 'The server did not answer in time. What you typed is still on this page. Try again in a moment.';
 $string['eventannotationcreated'] = 'GradeFlow note added';
 $string['eventannotationdeleted'] = 'GradeFlow note deleted';
 $string['eventcalibrationviewed'] = 'GradeFlow calibration report viewed';
@@ -168,6 +172,7 @@ $string['rubrictotal'] = '{$a->points} of {$a->max} rubric points';
 $string['saveandnext'] = 'Save and next';
 $string['saved'] = 'Saved.';
 $string['savedgrade'] = 'Grade for {$a} saved.';
+$string['savedpartly'] = 'Grade saved. Your latest changes, or a note you have not added yet, are not saved.';
 $string['scope'] = 'Share with';
 $string['scope_course'] = 'Course';
 $string['scope_personal'] = 'Only me';

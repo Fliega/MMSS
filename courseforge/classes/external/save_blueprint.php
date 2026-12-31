@@ -45,6 +45,7 @@ class save_blueprint extends external_api {
         return new external_function_parameters([
             'blueprintid' => new external_value(PARAM_INT, 'Blueprint id'),
             'document' => new external_value(PARAM_RAW, 'Blueprint document as JSON'),
+            'version' => new external_value(PARAM_ALPHANUM, 'Version of the document on the page', VALUE_DEFAULT, ''),
         ]);
     }
 
@@ -53,12 +54,13 @@ class save_blueprint extends external_api {
      *
      * @param int $blueprintid
      * @param string $document
+     * @param string $version
      * @return array
      */
-    public static function execute(int $blueprintid, string $document): array {
-        ['blueprintid' => $blueprintid, 'document' => $document] = self::validate_parameters(
+    public static function execute(int $blueprintid, string $document, string $version = ''): array {
+        ['blueprintid' => $blueprintid, 'document' => $document, 'version' => $version] = self::validate_parameters(
             self::execute_parameters(),
-            ['blueprintid' => $blueprintid, 'document' => $document]
+            ['blueprintid' => $blueprintid, 'document' => $document, 'version' => $version]
         );
         $record = helper::load($blueprintid, 'local/courseforge:use');
         if (strlen($document) > 2 * 1024 * 1024) {
@@ -68,7 +70,7 @@ class save_blueprint extends external_api {
         if (!is_array($decoded)) {
             throw new \invalid_parameter_exception('Invalid JSON');
         }
-        $record = \local_courseforge\blueprint_manager::save_document($record, $decoded);
+        $record = \local_courseforge\blueprint_manager::save_document($record, $decoded, $version);
         return ['status' => $record->status, 'canvas' => helper::canvas_json($record)];
     }
 

@@ -70,6 +70,7 @@ final class canvas implements \renderable, \templatable {
                 \context_course::instance($this->record->courseid)
             ),
             'generated' => $doc !== null,
+            'version' => blueprint_manager::version($this->record),
             'document' => $doc ? json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) : '',
             'sections' => [],
             'rubrics' => [],
@@ -124,7 +125,7 @@ final class canvas implements \renderable, \templatable {
                     'name' => $a['name'],
                     'type' => $a['type'],
                     'typename' => get_string('pluginname', 'mod_' . $a['type']),
-                    'preview' => shorten_text(html_to_text($a['content'], 0, false), 280),
+                    'preview' => schema_validator::shorten(html_to_text($a['content'], 0, false), 280),
                     'chapters' => array_map(fn($c) => ['title' => $c['title']], $a['chapters'] ?? []),
                     'haschapters' => !empty($a['chapters']),
                     'isassign' => $a['type'] === 'assign',
@@ -144,7 +145,9 @@ final class canvas implements \renderable, \templatable {
                 foreach ($q['answers'] ?? [] as $ni => $ans) {
                     $answers[] = [
                         'path' => "sections.$si.questions.$qi.answers.$ni",
-                        'text' => html_to_text($ans['text'], 0, false),
+                        // Short answers are plain text. As HTML, "p<0.05" would lose its end here.
+                        'html' => $q['qtype'] !== 'shortanswer',
+                        'text' => $q['qtype'] === 'shortanswer' ? $ans['text'] : html_to_text($ans['text'], 0, false),
                         'fraction' => $ans['fraction'],
                         'percent' => round($ans['fraction'] * 100),
                         'correct' => $ans['fraction'] >= 1.0,
@@ -237,6 +240,6 @@ final class canvas implements \renderable, \templatable {
             $space = \core_text::strpos(\core_text::substr($page, $pos, 80), ' ');
             $pos += $space === false ? 0 : $space + 1;
         }
-        return ($pos > 0 ? '... ' : '') . shorten_text(\core_text::substr($page, $pos, 400), 240);
+        return ($pos > 0 ? '... ' : '') . schema_validator::shorten(\core_text::substr($page, $pos, 400), 240);
     }
 }

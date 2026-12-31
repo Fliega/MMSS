@@ -57,7 +57,7 @@ class forge_blueprint_task extends \core\task\adhoc_task {
             }
             // Back to draft so the author can fix the blueprint and try again.
             $DB->set_field('local_courseforge_blueprints', 'status', 'draft', ['id' => $record->id]);
-            self::notify($record, false, $e->getMessage());
+            self::notify($record, $userid, false, self::reason($e));
             mtrace('CourseForge: forging blueprint ' . $record->id . ' failed: ' . $e->getMessage());
             return;
         }
@@ -65,7 +65,7 @@ class forge_blueprint_task extends \core\task\adhoc_task {
             mtrace('CourseForge: blueprint ' . $record->id . ' is no longer queued, skipped.');
             return;
         }
-        self::notify($record, true, '');
+        self::notify($record, $userid, true, '');
         mtrace(sprintf(
             'CourseForge: forged blueprint %d (%d sections, %d activities, %d questions) in %.1fs.',
             $record->id,
@@ -77,34 +77,54 @@ class forge_blueprint_task extends \core\task\adhoc_task {
     }
 
     /**
-     * Tell the author how it went.
+     * Why it failed, in words for the author. A fault of the database or of another plugin only goes to the log.
+     *
+     * @param \Throwable $e
+     * @return string
+     */
+    private static function reason(\Throwable $e): string {
+        $known = $e instanceof \required_capability_exception
+            || ($e instanceof \moodle_exception && $e->module === 'local_courseforge');
+        return $known ? rtrim($e->getMessage(), '.') : get_string('error:forgefailed', 'local_courseforge');
+    }
+
+    /**
+     * Tell the author, and whoever started it, how it went.
      *
      * @param \stdClass $record
+     * @param int $userid Person who started it.
      * @param bool $success
      * @param string $error
      */
-    private static function notify(\stdClass $record, bool $success, string $error): void {
-        $user = \core_user::get_user($record->userid);
-        if (!$user || $user->deleted) {
-            return;
-        }
+    private static function notify(\stdClass $record, int $userid, bool $success, string $error): void {
         $url = new \moodle_url('/local/courseforge/studio.php', ['id' => $record->id]);
-        // Plain text here, the HTML version is escaped below.
-        $params = (object)['title' => format_string($record->title, true, ['escape' => false]), 'error' => $error];
-        $message = new \core\message\message();
-        $message->component = 'local_courseforge';
-        $message->name = 'forgecomplete';
-        $message->userfrom = \core_user::get_noreply_user();
-        $message->userto = $user;
-        $message->courseid = $record->courseid;
-        $message->subject = get_string($success ? 'msgforgedsubject' : 'msgfailedsubject', 'local_courseforge', $params);
-        $message->fullmessage = get_string($success ? 'msgforgedbody' : 'msgfailedbody', 'local_courseforge', $params);
-        $message->fullmessageformat = FORMAT_PLAIN;
-        $message->fullmessagehtml = '<p>' . s($message->fullmessage) . '</p>';
-        $message->smallmessage = $message->subject;
-        $message->notification = 1;
-        $message->contexturl = $url->out(false);
-        $message->contexturlname = $params->title;
-        message_send($message);
+        foreach (array_unique([(int)$record->userid, $userid]) as $recipient) {
+            $user = \core_user::get_user($recipient);
+            if (!$user || $user->deleted || $user->suspended) {
+                continue;
+            }
+            $language = force_current_language($user->lang);
+            try {
+                // Plain text here, the HTML version is escaped below.
+                $params = (object)['title' => blueprint_manager::title($record), 'error' => $error];
+                $message = new \core\message\message();
+                $message->component = 'local_courseforge';
+                $message->name = 'forgecomplete';
+                $message->userfrom = \core_user::get_noreply_user();
+                $message->userto = $user;
+                $message->courseid = $record->courseid;
+                $message->subject = get_string($success ? 'msgforgedsubject' : 'msgfailedsubject', 'local_courseforge', $params);
+                $message->fullmessage = get_string($success ? 'msgforgedbody' : 'msgfailedbody', 'local_courseforge', $params);
+                $message->fullmessageformat = FORMAT_PLAIN;
+                $message->fullmessagehtml = '<p>' . s($message->fullmessage) . '</p>';
+                $message->smallmessage = $message->subject;
+                $message->notification = 1;
+                $message->contexturl = $url->out(false);
+                $message->contexturlname = $params->title;
+            } finally {
+                force_current_language($language);
+            }
+            message_send($message);
+        }
     }
 }

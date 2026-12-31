@@ -18,7 +18,7 @@
  * Web service: Draft feedback from the rubric selection with the Moodle AI subsystem.
  *
  * @package    local_gradeflow
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -67,9 +67,7 @@ class draft_feedback extends external_api {
         $assignment = new \local_gradeflow\assignment($params['cmid']);
         self::validate_context($assignment->context);
         $assignment->require_grader();
-        if (!array_filter($assignment->manifest()['students'], fn($s) => $s['userid'] === $params['userid'])) {
-            throw new \moodle_exception('error:notparticipant', 'local_gradeflow');
-        }
+        $assignment->require_participant($params['userid']);
         $levels = json_decode($params['levels'], true);
         $snippets = json_decode($params['snippets'], true);
         if (!is_array($levels) || !is_array($snippets)) {

@@ -6,6 +6,24 @@
 -->
 # CourseForge change log
 
+## 1.1.2 (2027-01-01)
+
+- An ended login or a server that does not answer no longer opens the login page or blocks the studio. A message says what happened, and all
+  changes stay on the page.
+- Two people, or two tabs, no longer overwrite each other. The later one gets a message. The same holds for changes made while the AI writes a
+  whole blueprint.
+- What is typed while the blueprint is being saved is saved too. The open tab stays open, and an emptied number field is no longer a zero.
+- Accepting the AI policy goes on with the action at once, and a double click no longer starts it twice.
+- People who may prepare blueprints but not write them into the course have a button to save.
+- The accepted answer "p<0.05" of a short answer question was stored in a form that no student could match. Questions written into a course
+  before this version keep the old form; correct them in the question bank.
+- Titles, names of templates and previews no longer end at a "<". They are plain text now, without filters.
+- Two levels of a rubric with the same points: one of them vanished. The page asks for different points now.
+- A blueprint that waits in the queue is not written when CourseForge was switched off meanwhile. When it fails, the person who started it
+  gets the message too, without technical details.
+- Messages of an AI provider that contain the address of its server are no longer shown.
+- The daily allowance counts from midnight of the server. A new time zone in the profile no longer starts a new one.
+
 ## 1.1.1 (2026-12-31)
 
 - The passage from the source beside a question starts with a whole word.

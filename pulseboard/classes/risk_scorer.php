@@ -117,7 +117,8 @@ final class risk_scorer {
         ) {
             return $students;
         }
-        $groups = groups_get_all_groups($course->id, $userid, $course->defaultgroupingid);
+        // Like everywhere in Moodle, a group that only exists for messages does not open the data of its members.
+        $groups = groups_get_all_groups($course->id, $userid, $course->defaultgroupingid, 'g.id', false, true);
         if (!$groups) {
             return [];
         }

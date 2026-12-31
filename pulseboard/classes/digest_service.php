@@ -176,11 +176,15 @@ final class digest_service {
             if ($sub->lastsent > $now - ($interval - 1) * DAYSECS) {
                 continue;
             }
+            // Everybody reads the digest in the own language, not in the one of the scheduled task.
+            $language = force_current_language((string)$DB->get_field('user', 'lang', ['id' => $sub->userid]));
             try {
                 $sent += self::send_one($sub, $now) ? 1 : 0;
             } catch (\Throwable $e) {
                 // One digest that cannot be built must not hold back all others.
                 mtrace('Digest ' . $sub->id . ' failed: ' . $e->getMessage());
+            } finally {
+                force_current_language($language);
             }
         }
         $rs->close();

@@ -174,6 +174,11 @@ final class ai_orchestrator {
             try {
                 $response = \core\di::get(manager::class)->process_action($aiaction);
                 $error = (string)$response->get_errormessage();
+                if (preg_match('~://|curl error~i', $error)) {
+                    // Some providers pass on the message of the connection, which holds the address of the server.
+                    debugging('CourseForge AI request failed: ' . $error, DEBUG_DEVELOPER);
+                    $error = get_string('serverconnection', 'error');
+                }
             } catch (\Throwable $e) {
                 // Providers throw when the server cannot be reached. The message holds its address, so it is not shown.
                 debugging('CourseForge AI request failed: ' . $e->getMessage(), DEBUG_DEVELOPER);

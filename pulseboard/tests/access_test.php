@@ -427,4 +427,64 @@ final class access_test extends \advanced_testcase {
         $this->setUser($s->students[0]);
         $this->assertNull($link());
     }
+
+    /**
+     * A group that only exists for messages gives no access to its members: not on the page, in the digest, in an alert or for
+     * a message.
+     */
+    public function test_group_without_participation(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->preventResetByRollback();
+        $dg = $this->getDataGenerator();
+        $s = $this->create_group_course();
+        [$own, $foreign] = array_map(fn($u) => (int)$u->id, $s->students);
+        $chat = $dg->create_group(['courseid' => $s->course->id, 'participation' => 0]);
+        foreach ([$s->tutor->id, $foreign] as $userid) {
+            $dg->create_group_member(['groupid' => $chat->id, 'userid' => $userid]);
+        }
+        $this->set_capability($s->tutor, 'local/pulseboard:intervene', CAP_ALLOW, $s->context);
+        $this->setUser($s->tutor);
+        $this->assertSame([[$own], [$own]], $this->listed(dashboard::course($s->course)));
+        $this->assertSame(1, dashboard::visible_figures((int)$s->course->id)['students']);
+        $sink = $this->redirectMessages();
+        $result = nudge_service::send((int)$s->course->id, [$own, $foreign], 'How are you getting on?');
+        $sink->close();
+        $this->assertSame(['sent' => [$own], 'skipped' => [$foreign]], $result);
+
+        $this->setAdminUser();
+        $DB->delete_records('local_pulseboard_risk');
+        foreach ($s->students as $student) {
+            $dg->get_plugin_generator('local_pulseboard')->add_activity((int)$s->course->id, (int)$student->id, 20, 30);
+        }
+        $this->assertSame($this->alert_text($s->course, 1), $this->run_alerts()[(int)$s->tutor->id]);
+    }
+
+    /**
+     * Only the capability to see the course page: figures, but no names, no messages and no digest.
+     */
+    public function test_viewcourse_alone(): void {
+        $this->resetAfterTest();
+        $dg = $this->getDataGenerator();
+        $s = $this->create_group_course();
+        $roleid = $dg->create_role();
+        assign_capability('local/pulseboard:viewcourse', CAP_ALLOW, $roleid, $s->context);
+        assign_capability('moodle/site:accessallgroups', CAP_ALLOW, $roleid, $s->context);
+        $observer = $dg->create_user();
+        $dg->enrol_user($observer->id, $s->course->id, $roleid);
+        $this->setUser($observer);
+        $_POST['sesskey'] = sesskey();
+        $data = dashboard::course($s->course);
+        $this->assertSame(2, $data['kpis'][0]['value']);
+        $this->assertSame([false, false, false], [$data['canwatch'], $data['cannudge'], $data['candigest']]);
+        $this->assertArrayNotHasKey('watchlist', $data);
+        $calls = [
+            'send_nudge' => ['courseid' => (int)$s->course->id, 'userids' => [(int)$s->students[0]->id], 'message' => 'Hi'],
+            'set_digest' => ['contextid' => (int)$s->context->id, 'frequency' => 'weekly'],
+        ];
+        foreach ($calls as $name => $args) {
+            $result = \core_external\external_api::call_external_function('local_pulseboard_' . $name, $args);
+            $this->assertSame('nopermissions', $result['exception']->errorcode, $name);
+        }
+    }
 }

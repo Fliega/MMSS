@@ -82,7 +82,7 @@ if ($record && in_array($action, ['delete', 'archive'], true)) {
     }
     echo $OUTPUT->header();
     echo $OUTPUT->confirm(
-        get_string('confirm' . $action, 'local_courseforge', format_string($record->title)),
+        get_string('confirm' . $action, 'local_courseforge', s(blueprint_manager::title($record))),
         new moodle_url($baseurl, ['action' => $action, 'confirm' => 1, 'sesskey' => sesskey()]),
         $listurl
     );
@@ -111,7 +111,7 @@ if (!$record) {
         $own = (int)$r->userid === (int)$USER->id;
         $counts = $doc ? schema_validator::count_items($doc) : ['total' => 0];
         $rows[] = [
-            'title' => format_string($r->title, true, ['escape' => false]),
+            'title' => blueprint_manager::title($r),
             'url' => (new moodle_url('/local/courseforge/studio.php', ['id' => $r->id]))->out(false),
             'status' => get_string('status_' . $r->status, 'local_courseforge'),
             'statuscode' => $r->status,
@@ -155,7 +155,7 @@ $policyaccepted = ai_orchestrator::policy_accepted((int)$USER->id, $context);
 $templatecontext = [
     'blueprintid' => $record->id,
     'contextid' => $context->id,
-    'title' => format_string($record->title, true, ['escape' => false]),
+    'title' => blueprint_manager::title($record),
     'status' => get_string('status_' . $record->status, 'local_courseforge'),
     'isdraft' => $record->status === 'draft',
     'isqueued' => $record->status === 'queued',
@@ -192,7 +192,7 @@ $templatecontext = [
     'summary' => $record->status === 'forged' ? \local_courseforge\forge_service::export_summary($record) : null,
 ];
 $PAGE->navbar->add(get_string('studio', 'local_courseforge'), $listurl);
-$PAGE->navbar->add(format_string($record->title));
+$PAGE->navbar->add(s(blueprint_manager::title($record)));
 $PAGE->requires->js_call_amd('local_courseforge/studio', 'init');
 
 echo $OUTPUT->header();

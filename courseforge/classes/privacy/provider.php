@@ -140,7 +140,7 @@ class provider implements
                     $path = [get_string('pluginname', 'local_courseforge'), get_string('blueprints', 'local_courseforge'),
                         $r->id];
                     writer::with_context($context)->export_data($path, (object)[
-                        'title' => format_string($r->title),
+                        'title' => $r->title,
                         'instructions' => $r->instructions,
                         'status' => $r->status,
                         'blueprint' => $r->blueprintjson,

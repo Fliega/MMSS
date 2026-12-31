@@ -102,7 +102,6 @@ class compute_task extends \core\task\scheduled_task {
     private static function alert(int $courseid, array $userids): int {
         $context = \context_course::instance($courseid);
         $course = get_course($courseid);
-        $name = format_string($course->fullname, true, ['context' => $context, 'escape' => false]);
         $url = new \moodle_url('/local/pulseboard/index.php', ['courseid' => $courseid]);
         $sent = 0;
         foreach (get_enrolled_users($context, 'local/pulseboard:viewwatchlist', 0, 'u.*', null, 0, 0, true) as $teacher) {
@@ -110,21 +109,28 @@ class compute_task extends \core\task\scheduled_task {
             if (!$count) {
                 continue;
             }
-            $message = new \core\message\message();
-            $message->component = 'local_pulseboard';
-            $message->name = 'riskalert';
-            $message->userfrom = \core_user::get_noreply_user();
-            $message->userto = $teacher;
-            $message->subject = get_string('riskalert_subject', 'local_pulseboard', $name);
-            $message->fullmessage = get_string('riskalert_body', 'local_pulseboard', ['count' => $count, 'course' => $name])
-                . "\n\n" . $url->out(false);
-            $message->fullmessageformat = FORMAT_PLAIN;
-            $message->fullmessagehtml = text_to_html(s($message->fullmessage), false, false, true);
-            $message->smallmessage = $message->subject;
-            $message->notification = 1;
-            $message->courseid = $courseid;
-            $message->contexturl = $url->out(false);
-            $message->contexturlname = get_string('pluginname', 'local_pulseboard');
+            // Everybody reads the alert in the own language, not in the one of the scheduled task.
+            $before = force_current_language($teacher->lang);
+            try {
+                $name = format_string($course->fullname, true, ['context' => $context, 'escape' => false]);
+                $message = new \core\message\message();
+                $message->component = 'local_pulseboard';
+                $message->name = 'riskalert';
+                $message->userfrom = \core_user::get_noreply_user();
+                $message->userto = $teacher;
+                $message->subject = get_string('riskalert_subject', 'local_pulseboard', $name);
+                $message->fullmessage = get_string('riskalert_body', 'local_pulseboard', ['count' => $count, 'course' => $name])
+                    . "\n\n" . $url->out(false);
+                $message->fullmessageformat = FORMAT_PLAIN;
+                $message->fullmessagehtml = text_to_html(s($message->fullmessage), false, false, true);
+                $message->smallmessage = $message->subject;
+                $message->notification = 1;
+                $message->courseid = $courseid;
+                $message->contexturl = $url->out(false);
+                $message->contexturlname = get_string('pluginname', 'local_pulseboard');
+            } finally {
+                force_current_language($before);
+            }
             $sent += message_send($message) ? 1 : 0;
         }
         return $sent;

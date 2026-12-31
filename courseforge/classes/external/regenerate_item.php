@@ -47,6 +47,7 @@ class regenerate_item extends external_api {
             'section' => new external_value(PARAM_INT, 'Section index from 0'),
             'kind' => new external_value(PARAM_ALPHA, 'activity or question'),
             'index' => new external_value(PARAM_INT, 'Item index from 0'),
+            'version' => new external_value(PARAM_ALPHANUM, 'Version of the document on the page', VALUE_DEFAULT, ''),
         ]);
     }
 
@@ -57,18 +58,20 @@ class regenerate_item extends external_api {
      * @param int $section
      * @param string $kind
      * @param int $index
+     * @param string $version
      * @return array
      */
-    public static function execute(int $blueprintid, int $section, string $kind, int $index): array {
+    public static function execute(int $blueprintid, int $section, string $kind, int $index, string $version = ''): array {
         global $USER;
         $params = self::validate_parameters(
             self::execute_parameters(),
-            ['blueprintid' => $blueprintid, 'section' => $section, 'kind' => $kind, 'index' => $index]
+            ['blueprintid' => $blueprintid, 'section' => $section, 'kind' => $kind, 'index' => $index, 'version' => $version]
         );
         if (!in_array($params['kind'], ['activity', 'question'], true)) {
             throw new \invalid_parameter_exception('kind must be activity or question');
         }
         $record = helper::load($params['blueprintid'], 'local/courseforge:use');
+        \local_courseforge\blueprint_manager::require_version($record, $params['version']);
         // The model can take minutes. Other pages of this person must not wait for it.
         \core\session\manager::write_close();
         $record = \local_courseforge\blueprint_manager::regenerate_item(

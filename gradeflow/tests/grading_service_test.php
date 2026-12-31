@@ -18,7 +18,7 @@
  * Tests of grading in GradeFlow.
  *
  * @package    local_gradeflow
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -463,5 +463,90 @@ final class grading_service_test extends \advanced_testcase {
         grading_service::save(new assignment((int)$s->cm->id), (int)$s->students[1]->id, 50.0, [], '');
         $counts = local\progress::counts([$s->cm->instance => get_fast_modinfo($s->course)->get_cm($s->cm->id)]);
         $this->assertSame(['submitted' => 1, 'graded' => 1, 'pending' => 1], $counts[$s->cm->instance]);
+    }
+
+    /**
+     * An answer that was lost on its way is no conflict: the same grade and text can be saved again. A change still is one.
+     *
+     * @dataProvider rubric_provider
+     * @param bool $rubric
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('rubric_provider')]
+    public function test_saving_the_same_again(bool $rubric): void {
+        $this->resetAfterTest();
+        $s = $this->getDataGenerator()->get_plugin_generator('local_gradeflow')->create_scenario($rubric);
+        $this->setUser($s->teacher);
+        $userid = (int)$s->students[0]->id;
+        $assignment = new assignment((int)$s->cm->id);
+        $levels = [];
+        foreach ($rubric ? $assignment->rubric_state($assignment->rubric(), 0) : [] as $criterion) {
+            $levels[$criterion['id']] = $criterion['levels'][1]['id'];
+        }
+        $grade = $rubric ? null : 71.5;
+        $first = grading_service::save($assignment, $userid, $grade, $levels, "Good :-)\np<0.05 is not explained.", 0);
+        $again = grading_service::save($assignment, $userid, $grade, $levels, "Good :-)\np<0.05 is not explained.", 0);
+        $this->assertSame($first['grade'], $again['grade']);
+        try {
+            grading_service::save($assignment, $userid, $grade, $levels, 'Something else', 0);
+            $this->fail('The feedback of somebody else must not be replaced without a word.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('error:gradechanged', $e->errorcode);
+        }
+        $this->assertStringContainsString('p<0.05', $assignment->submission($userid)['feedback']);
+    }
+
+    /**
+     * Assignments with and without a rubric.
+     *
+     * @return array
+     */
+    public static function rubric_provider(): array {
+        return ['number' => [false], 'rubric' => [true]];
+    }
+
+    /**
+     * Filters such as the one for smileys do not change the text that the grader gets back into the form.
+     */
+    public function test_feedback_without_filters(): void {
+        global $DB;
+        $this->resetAfterTest();
+        filter_set_global_state('emoticon', TEXTFILTER_ON);
+        set_config('formats', '1,4,0', 'filter_emoticon');
+        $s = $this->getDataGenerator()->get_plugin_generator('local_gradeflow')->create_scenario(false);
+        $this->setUser($s->teacher);
+        $userid = (int)$s->students[0]->id;
+        $assignment = new assignment((int)$s->cm->id);
+        $text = 'Well done :-) See https://example.org/a_b for more.';
+        grading_service::save($assignment, $userid, 80.0, [], $text);
+        $stored = $DB->get_field('assignfeedback_comments', 'commenttext', []);
+        $this->assertStringContainsString('<img', format_text($stored, FORMAT_HTML));
+        $state = $assignment->submission($userid);
+        $this->assertSame($text, $state['feedback']);
+        grading_service::save($assignment, $userid, 85.0, [], $state['feedback'], $state['gradetime']);
+        $this->assertSame($text, $assignment->submission($userid)['feedback']);
+    }
+
+    /**
+     * Grades of somebody who may no longer mark, or for somebody who has left the course, are refused.
+     */
+    public function test_rights_that_end(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $s = $this->getDataGenerator()->get_plugin_generator('local_gradeflow')->create_scenario(false);
+        $this->setUser($s->teacher);
+        $_POST['sesskey'] = sesskey();
+        $args = ['cmid' => (int)$s->cm->id, 'userid' => (int)$s->students[0]->id, 'grade' => '50'];
+        $plugin = enrol_get_plugin('manual');
+        $instance = $DB->get_record('enrol', ['courseid' => $s->course->id, 'enrol' => 'manual'], '*', MUST_EXIST);
+        $plugin->update_user_enrol($instance, $s->students[0]->id, ENROL_USER_SUSPENDED);
+        $result = \core_external\external_api::call_external_function('local_gradeflow_save_grade', $args);
+        $this->assertSame('error:notparticipant', $result['exception']->errorcode);
+
+        $args['userid'] = (int)$s->students[1]->id;
+        $roleid = $DB->get_field('role', 'id', ['shortname' => 'editingteacher']);
+        assign_capability('mod/assign:grade', CAP_PROHIBIT, $roleid, $s->context);
+        $result = \core_external\external_api::call_external_function('local_gradeflow_save_grade', $args);
+        $this->assertSame('nopermissions', $result['exception']->errorcode);
+        $this->assertSame(0, $DB->count_records('assign_grades'));
     }
 }

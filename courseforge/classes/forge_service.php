@@ -65,6 +65,9 @@ final class forge_service {
             if ($record->status !== 'queued') {
                 return null;
             }
+            if (!get_config('local_courseforge', 'enabled')) {
+                throw new \moodle_exception('error:disabled', 'local_courseforge');
+            }
             self::require_allowed($record, $userid);
             return self::run($record, $userid);
         });

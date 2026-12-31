@@ -47,6 +47,7 @@ in the provider.
 | Unit tests | `vendor/bin/phpunit --testsuite local_courseforge_testsuite`, also `local_gradeflow_testsuite`, `local_pulseboard_testsuite` | no failure, nothing skipped |
 | One test | `vendor/bin/phpunit --filter test_two_graders local/gradeflow/tests/grading_service_test.php` | OK |
 | Browser tests | `php admin/tool/behat/cli/run.php --tags=@local_gradeflow`, also the other two | all scenarios passed |
+| JavaScript | `node --test '*/tests/js/*.test.mjs'` in the root of the repository, Node 22.15 or newer | no failure |
 | Code | `moodle-plugin-ci phpcs --max-warnings 0`, also `phplint`, `phpmd`, `phpdoc`, `validate`, `savepoints`, `mustache`, `grunt` | no error, no warning |
 
 The tests use neither a network nor a model.
@@ -101,13 +102,32 @@ The tests use neither a network nor a model.
   blueprint: refused every time. Auto: `forge_access_test`.
 - [ ] TP-131 Allowance 0 for the role: *Generate* is refused with a reason.
 - [ ] TP-144 Mark the only provider as on-premise and generate a blueprint: the ledger shows the tokens and a cost of 0. *Automatic: test_local_models_cost_nothing*
+- [ ] TP-146 `pbteacher` and `pbsecond` open the same blueprint. Both change a title and save: the second one is told that somebody has
+  changed it, and keeps the text on the page. Auto: `test_two_people_at_once`.
+- [ ] TP-147 *Generate* everything again, and save a change as `pbsecond` meanwhile: the change is not replaced. Auto:
+  `test_work_during_generation`.
+- [ ] TP-148 A role that may prepare blueprints but not write them into the course: *Save* is there, *Forge* is not. Auto:
+  `blueprint.feature`.
+- [ ] TP-149 Short answer question with the accepted answer "p<0.05": forge it, take the quiz and type exactly this: right. Auto:
+  `test_comparisons_survive`.
+- [ ] TP-150 Two levels of a criterion with 3 points: saving asks for different points and names the criterion. Auto:
+  `test_levels_with_the_same_points`.
+- [ ] TP-151 Forge into the queue, switch CourseForge off, run cron: nothing is written, and the person who started it gets a message.
+  Auto: `test_switched_off_before_the_task`.
+- [ ] TP-152 Use up the allowance, then change the time zone of the profile to Auckland: still refused. Auto:
+  `test_allowance_and_time_zones`.
+- [ ] TP-153 A person who has never accepted the AI policy presses *Generate* and accepts: the work starts without a second click. Auto:
+  `studio.test.mjs`.
 
 ### Outages
 
 - [ ] TP-135 Provider stopped, answering 503, with an empty answer, or with plain text: one readable message each, the blueprint stays
   as it was. Auto: `test_server_down`.
 - [ ] TP-136 Provider never answers: another page of the course opens within two seconds. After ten minutes the studio shows a message.
-- [ ] TP-137 Log out in a second window, then move a section: the login page opens. The stored blueprint is unchanged.
+- [ ] TP-137 Change a title, log out in a second window, then move a section: a message says that you are logged out, and the title is
+  still there. Log in again in the second window and save: both changes are kept. Auto: `blueprint.feature`.
+- [ ] TP-145 Turn the network off and save: a message, nothing on the page is lost, and saving works again afterwards. Auto:
+  `studio.test.mjs`.
 
 ### Data
 
@@ -166,10 +186,22 @@ The tests use neither a network nor a model.
 
 ### Outages and data
 
-- [ ] TP-240 Log out in a second window, then save: the login page opens. After the login, the text and the levels are back.
+- [ ] TP-240 Log out in a second window, then save: a message says that you are logged out, text and levels stay. Log in again in the
+  second window and save.
   Auto: `grading.feature`.
 - [ ] TP-243 Moodle 4.5, one browser: `teacher` types feedback without saving and logs out. `second` logs in and opens the same
   student: the field is empty. `teacher` logs in again: the text is back. Auto: `grading.feature`.
+- [ ] TP-247 Turn the network off and save: a message, nothing is lost, and saving works again afterwards. Auto: `grader.test.mjs`.
+- [ ] TP-248 With a slow connection, save and go on typing: the grade is saved, a line says that the latest changes are not, and the next
+  student does not open. Auto: `grader.test.mjs`.
+- [ ] TP-249 Type a note without adding it and load the page again: it is back. Auto: `grading.feature`.
+- [ ] TP-250 Hold Ctrl+Enter for two seconds, and hold `2`: one student is saved, one criterion is filled in. Auto: `grader.test.mjs`.
+- [ ] TP-251 Save, and cut the connection before the answer comes. Save the same again: no word of another grader. Auto:
+  `test_saving_the_same_again`.
+- [ ] TP-252 With the filter for emoticons on, open feedback with ":-)" and save it again: it is still ":-)". Auto:
+  `test_feedback_without_filters`.
+- [ ] TP-253 Put `tutor` into a second group. Open a student of the first one, choose the second group in another tab, save: it works.
+  Auto: `test_group_changed_in_another_tab`.
 - [ ] TP-241 Provider never answers: the draft ends after five minutes with a message, other pages open meanwhile.
 - [ ] TP-242 Course reset with *Delete all submissions*: the notes are gone, the course snippets stay. Auto: `test_course_reset`.
 - [ ] TP-244 Put a note on submissions in two courses and delete the first course, once with the recycle bin turned off and once
@@ -198,8 +230,17 @@ The tests use neither a network nor a model.
 - [ ] TP-334 Course with two sheets of 20 points, empty marks left out, one sheet marked with 15: the factor *grades* shows 75 % and adds no points. Count empty marks as zero: it
   shows 38 %. *Automatic: test_course_total*
 
+- [ ] TP-335 Unenrol a student who has mastery figures, then run *compute mastery*: the figures are gone and stay away. Auto:
+  `test_no_figures_after_leaving`.
+- [ ] TP-336 Two attempts of a student, and the tasks of both run in the wrong order: the later attempt counts. Auto:
+  `test_attempts_in_another_order`.
+
 ### Nudges, digests, board pack
 
+- [ ] TP-337 Log out in a second window, then send a nudge: a message, and the text stays. Auto: `course_dashboard.feature`.
+- [ ] TP-338 `pbsecond` uses the site in German: the alert and the digest are in German, those of `pbteacher` in English. Auto:
+  `test_language_of_the_reader`.
+- [ ] TP-339 Nudge with "Read chapter 4, n<30 matters": the notification shows the whole sentence. Auto: `test_nudge_with_comparisons`.
 - [ ] TP-320 Nudge with "<b>Hello</b> & p<0.05": the student reads exactly this text, in the message and in the mail.
 - [ ] TP-321 `pbteacher` and `pbsecond` send to the same 50 students at the same moment: 50 messages, each student has one.
 - [ ] TP-322 An empty message or nobody selected: the page says what is missing.
@@ -211,6 +252,9 @@ The tests use neither a network nor a model.
 
 ### Refused access and data
 
+- [ ] TP-340 A group without *Enable participation* holds `pbtutor` and students of Lab 2: they are missing on the dashboard, in digest and
+  alert, and cannot get a nudge from `pbtutor`. Auto: `test_group_without_participation`.
+- [ ] TP-341 Hand in a quiz, switch PulseBoard off, run cron: no new figures. Auto: `test_switched_off_before_the_task`.
 - [ ] TP-330 As `pbtutor`, `pbnogroup`, a student, and a teacher of another course, call `local_pulseboard_send_nudge`: refused, or only
   the own group is reached.
 - [ ] TP-331 Course reset that unenrols the students: no row about them is left. Auto: `test_course_reset`.

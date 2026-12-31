@@ -116,7 +116,8 @@ final class nudge_service {
             $message->fullmessage = $text;
             $message->fullmessageformat = FORMAT_PLAIN;
             $message->fullmessagehtml = text_to_html(s($text), false, false, true);
-            $message->smallmessage = shorten_text($text, 120);
+            // Not shorten_text(), which reads HTML and takes the sign out of "n<30".
+            $message->smallmessage = \core_text::strlen($text) > 120 ? \core_text::substr($text, 0, 117) . '...' : $text;
             // Plugin providers are notifications; the teacher stays the visible sender.
             $message->notification = 1;
             $message->courseid = $courseid;

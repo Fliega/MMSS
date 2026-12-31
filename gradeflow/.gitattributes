@@ -1,3 +1,4 @@
 # Only for the repository, not for the package of the plugin.
 /.gitattributes export-ignore
 /tests/fixtures/seed_*.php export-ignore
+/tests/js/ export-ignore
