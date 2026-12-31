@@ -1,4 +1,4 @@
-# Listing for the Moodle plugins directory
+# Listing for the Moodle Marketplace
 
 ## Name
 
@@ -6,68 +6,38 @@ GradeFlow: assignment grading with rubrics and shortcuts
 
 ## Short summary
 
-Faster assignment grading for Moodle 4.5 to 5.3: submission and rubric side by side, keyboard shortcuts, reusable feedback comments and a report that compares graders. Grades are saved in the normal assignment and gradebook.
+Faster marking of Moodle assignments: submission and rubric side by side, keyboard shortcuts, a bank of feedback comments, and a report that compares graders. Grades go into the normal gradebook. Moodle 4.5 to 5.3.
 
 ## Description
 
-With 120 reports to mark, much of the time goes into waiting for the next file, scrolling to the rubric and typing a comment for the tenth time. A second problem appears later: two tutors have read the same criterion differently. GradeFlow is a separate grading page for Moodle assignments that deals with both.
+`Local plugin` `local/gradeflow`
 
-### The grading page
+The submission on one side, the rubric on the other, and the next student with one key. GradeFlow is a second grading page for Moodle assignments with many submissions. It is part of the Modular Studio Suite and works alone.
 
-The submission is on one side, the rubric or grade field and the feedback on the other. PDF files open in the viewer of the browser, online text is shown directly, and other files are offered as downloads. While you read, the next submissions are loaded in the background.
+**Highlights**
 
-Everything can be done from the keyboard: change student, move between criteria, choose a level, search a comment, save and go on. Unsaved grades and feedback are kept in the browser until you save, which helps when the connection drops.
+- **Side by side**: PDF files and online texts next to the rubric or the grade
+- **Keyboard**: a number picks the level, Ctrl+Enter saves and opens the next student
+- **No waiting**: the next submissions are loaded while you read
+- **Comment bank**: search and insert your comments, or share them with everybody who marks
+- **Do we mark alike?**: a report compares the graders for each criterion of the rubric
+- **Grades stay in Moodle**: gradebook, marking workflow and blind marking go on as before
+- **With local_courseforge**: the rubric texts of courses built there become comments here
+- **With local_pulseboard**: the rubric scores you give count in its charts. Both plugins are optional
 
-### Reusable comments and notes
+*Limits: Not for marking guides, team grades or several markers for one submission; use the Moodle page there. Word files are downloaded, not shown. Not yet tried in Safari or on real phones.*
 
-- Keep your own feedback snippets, or share them with all graders of a course
-- Search the comment bank while grading and insert a snippet
-- Attach a note to a page of a submission; other graders of the assignment can see it, students cannot
+## Pictures
 
-If the site setting is switched on, site administrators can also publish snippets for every grader.
+The first picture is the header drawing of the README as a still PNG. The others are screenshots of a running Moodle, in this order:
 
-### Comparing graders
-
-The calibration report shows the number of submissions, mean grade and spread for each grader, and the mean score for each rubric criterion. Criteria with a large gap between graders are marked. A gap can have good reasons, for example different groups, so treat it as a topic for a moderation meeting.
-
-### Grades stay in Moodle
-
-GradeFlow keeps no grades of its own. It saves through the assignment activity, so the gradebook, grade history and marking workflow continue to work. With blind marking, names and file names stay hidden from graders who may not see them. In assignments with separate groups, graders see only the students they have access to.
-
-### Who can use what
-
-Non-editing teachers, editing teachers and managers can grade here if they are also allowed to grade the assignment. Sharing snippets with a course, the calibration report and AI drafts are reserved for editing teachers and managers by default. Students do not see the plugin.
-
-### Stored data and GDPR
-
-The plugin stores snippets, notes on submissions and the preferences of each grader in your Moodle database. Unsaved drafts are held in the browser of the grader, so shared computers need some care. The Privacy API is implemented: snippets, notes and preferences can be exported and deleted. When a grader's data is deleted, notes on students stay without the grader's name. Without AI drafts, no data leaves the site.
-
-### Optional AI feedback drafts
-
-If the administrator has set up a provider under Site administration > AI, a button can draft feedback. The request contains the chosen rubric levels, the notes and the snippets. The submission and its files are not sent, and the name and email address of the student are removed if a grader typed them. Other personal details in a note are not recognised, so leave them out. The text appears as a draft that the grader edits and saves. AI drafts can be switched off for the site.
-
-### Suite
-
-GradeFlow belongs to the Moodle Modular Studio Suite (MMSS). It needs neither of the other two plugins.
-
-- `local_courseforge` (Optional): builds courses from teaching documents. Its rubric levels can be added to the comment bank, and its privacy filter and cost limits then also apply to AI feedback drafts.
-- `local_pulseboard` (Optional): course dashboards. It uses rubric scores from GradeFlow to show results for each Bloom level.
-
-### First steps
-
-1. Install the plugin and complete the upgrade.
-2. Check the settings under Site administration > Plugins > Local plugins > Modular Studio Suite (MMSS) > GradeFlow.
-3. In a course, open GradeFlow in the course navigation and choose an assignment.
-4. Open the list of keyboard shortcuts on the grading page.
-
-### When to use the standard grader
-
-- Assignments graded with a marking guide or a scale are not supported.
-- Group submissions should be graded there too, because this page reads individual submissions.
-- Notes belong to a page and cannot be drawn on the document. For that, use Annotate PDF in Moodle.
-- Word and other office files are not converted for display.
-
-Test it with a copy of a real assignment before a large marking round.
+1. Moodle Modular Studio Suite: three desks. CourseForge turns a syllabus into week 1 with a page, a quiz and a rubric. GradeFlow shows a submission beside its rubric. PulseBoard lists who has not visited for 12 days.
+2. The grading page for a lab report. The list of students is on the left, the report in the middle and the rubric on the right, with one level chosen for each criterion and 18 of 20 points so far.
+3. The list of keyboard shortcuts on the grading page: J and K change the student, a number picks a rubric level, the slash searches the comments, and Ctrl and Enter save and open the next student.
+4. The feedback field with the comment bank below it. A search for the word error finds two saved comments, one shared with the course and one that only this teacher can see.
+5. What the student sees afterwards on the normal assignment page: the grade 18 out of 20, the teacher's comment, and the rubric with the chosen levels marked in green.
+6. All assignments of a course with the number of submissions and grades. One lab report has 9 left to grade, one is finished, and for the third nobody has handed in anything yet.
+7. The report that compares three graders of the same assignment. Their average points are close for three criteria, but 33 percent apart for the discussion, which is marked with Discuss.
 
 ## Tags
 

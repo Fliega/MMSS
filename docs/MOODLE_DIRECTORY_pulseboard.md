@@ -1,4 +1,4 @@
-# Listing for the Moodle plugins directory
+# Listing for the Moodle Marketplace
 
 ## Name
 
@@ -6,63 +6,37 @@ PulseBoard: learning analytics dashboard for courses
 
 ## Short summary
 
-Learning analytics for Moodle 4.5 to 5.3: course dashboards with activity, Bloom levels and an explained watchlist of students who may need support, plus department reports as PDF or CSV. Works with Moodle logs, without AI.
+Learning analytics for Moodle 4.5 to 5.3: see which students have stopped coming, missed work or have low grades, with the reasons beside each name. With course and department dashboards, messages and PDF reports. No AI, no outside service.
 
 ## Description
 
-In a course with 200 people, a student who stops logging in is easily overlooked until the exam. The information is in the Moodle logs, but nobody reads those every week. PulseBoard summarises them for teachers and gives departments figures without names.
+`Local plugin` `local/pulseboard`
 
-### In the course
+Who has stopped coming to the course, and since when? PulseBoard shows teachers a short list of students to ask how things are going, with the reasons beside each name. It is part of the Modular Studio Suite and works alone.
 
-- Number of active students and the trend of activity
-- Results for each level of Bloom's taxonomy, from tagged quiz questions, rubric criteria and activities
-- A table of these results for each student, for people who may view all grades
-- A watchlist of students who may need support
+**Highlights**
 
-### How to read the watchlist
+- **Watchlist**: last visit, activity, missing work and grades, each with its points
+- **No black box**: a simple sum you can read and change, calculated on your server without AI
+- **Write to students**: send a message from the list, at most one per course in seven days
+- **Trend**: how active the class was over the weeks
+- **Bloom levels**: do they remember things but fail to apply them?
+- **Departments**: figures for a category or the site as PDF or CSV, without names
+- **With local_courseforge**: courses built there have the Bloom levels already
+- **With local_gradeflow**: rubric scores given there count as soon as they are saved. Both plugins are optional
 
-The score from 0 to 100 is a simple calculation from four signals: days since the last visit, change in activity over two weeks, missed due dates, and a course total below the pass mark. The points for each signal are shown next to the student. Administrators can change the weights and limits.
+*Limits: Counts clicks in Moodle, not learning, so never use it for a grade or a decision about a person. Bloom levels need tags. Not yet tried in Safari or on real phones.*
 
-The score is a hint to look closer and perhaps ask how things are going. It is no prediction and no assessment. A student may be ill, may work offline or may have an extension, which the calculation does not consider. It should never be used for grades, admission or other decisions about a person.
+## Pictures
 
-Teachers can write a short message to selected students. A waiting period, seven days by default, prevents several messages to the same student. Teachers are told how many of the students they may see moved into the high band; this alert can be switched off.
+The first picture is the header drawing of the README as a still PNG. The others are screenshots of a running Moodle, in this order:
 
-### For departments and the whole site
-
-Category and site dashboards combine courses and never list individual students. Courses with fewer than five students are left out by default. The figures can be downloaded as a PDF or CSV file, or sent as a digest every week, every two weeks or every four weeks.
-
-### Data protection comes first
-
-PulseBoard creates new personal data about students. In your Moodle database, it stores daily activity counts, results for each Bloom level, the watchlist score with its reasons, messages sent from the watchlist, and digest subscriptions. All calculations run on your server, and nothing is sent to an outside service or an AI provider.
-
-Once installed, it calculates scores for all visible courses with recent activity. There is no setting to exclude single courses or students. Before you switch it on for real courses, involve your data protection officer, clarify the legal basis under the GDPR, and tell students which data is used and why. Many institutions also need the agreement of a staff or student body.
-
-Daily counts and message records are deleted after 400 days by default. Scores and Bloom results have no such limit. The Privacy API is implemented, so the data of a person can be exported and deleted. For a student who is still active in a course, the nightly task then calculates new values.
-
-### Who sees names
-
-By default, non-editing teachers, editing teachers and managers see the course dashboard and the watchlist with names. Remove the capability `local/pulseboard:viewidentities` from a role, and it sees pseudonyms. Only editing teachers and managers can send messages. In courses with separate groups, teachers see only their own groups. Category and site dashboards are for managers. Students have no view of their own score in the plugin.
-
-### Suite
-
-PulseBoard is one of three plugins of the Moodle Modular Studio Suite (MMSS) and runs without the others.
-
-- `local_courseforge` (Optional): builds courses from teaching documents and adds Bloom levels to questions, activities and rubrics.
-- `local_gradeflow` (Optional): grading workspace for assignments. It passes on rubric scores as soon as a grade is saved.
-
-Without them, add tags such as bloom:apply to questions and activities yourself.
-
-### Setup
-
-1. Agree on the use with your data protection officer.
-2. Install the plugin. The standard log store and cron must be running.
-3. Check weights, limits, minimum course size and alerts under Site administration > Plugins > Local plugins > Modular Studio Suite (MMSS) > PulseBoard.
-4. After the first night, open PulseBoard in the navigation of a course. The site dashboard is under Site administration > Reports.
-
-### Known limits
-
-- The dashboards have no filters for term, group or period yet.
-- Activity in Moodle is not the same as learning. Work outside Moodle does not appear.
+1. Moodle Modular Studio Suite: three desks. CourseForge turns a syllabus into week 1 with a page, a quiz and a rubric. GradeFlow shows a submission beside its rubric. PulseBoard lists who has not visited for 12 days.
+2. The PulseBoard page of a statistics course: 18 students, 14 active in the last week, 2 with a high score. Bars show the results by Bloom level, with Apply as the weakest, and next to them are suggestions.
+3. The watchlist with four students. Each has a score and the reasons beside it: days since the last visit, fewer actions than before, missing work and the course total, each with its points.
+4. One student on the watchlist is ticked, and the teacher has written a personal message about two missing exercise sheets in the field below. The button to send it is under the text.
+5. A table with the results of each student by Bloom level. Most reach 100 percent for Remember and Understand, while red and blue cells show that Apply and Analyse are harder for them.
+6. The dashboard of a faculty with five courses and 69 students. For each course it shows active students, how many have a high score and the average result, without the name of any student.
 
 ## Tags
 
