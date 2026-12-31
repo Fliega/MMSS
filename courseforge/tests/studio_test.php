@@ -156,6 +156,19 @@ final class studio_test extends \advanced_testcase {
     }
 
     /**
+     * The answer of a provider that failed. Moodle 5.1 added a short name of the error in front of the message.
+     *
+     * @param string $message
+     * @return \core_ai\aiactions\responses\response_generate_text
+     */
+    private function failed_response(string $message): \core_ai\aiactions\responses\response_generate_text {
+        $class = \core_ai\aiactions\responses\response_generate_text::class;
+        $names = array_column((new \ReflectionMethod($class, '__construct'))->getParameters(), 'name');
+        $error = in_array('error', $names) ? ['error' => 'Error'] : [];
+        return new $class(...['success' => false, 'errorcode' => 500, 'errormessage' => $message] + $error);
+    }
+
+    /**
      * The message of a failed connection holds the address of the server. Nobody but the administrator gets it.
      */
     public function test_address_of_the_server(): void {
@@ -171,12 +184,7 @@ final class studio_test extends \advanced_testcase {
             $manager = $this->createMock(\core_ai\manager::class);
             $manager->method('is_action_available')->willReturn(true);
             $manager->method('get_providers_for_actions')->willReturn([]);
-            $manager->method('process_action')->willReturn(new \core_ai\aiactions\responses\response_generate_text(
-                success: false,
-                errorcode: 500,
-                error: 'Error',
-                errormessage: $message,
-            ));
+            $manager->method('process_action')->willReturn($this->failed_response($message));
             \core\di::set(\core_ai\manager::class, $manager);
         }
         $result = $this->call('generate_blueprint', ['blueprintid' => $s->id]);
