@@ -208,12 +208,13 @@ final class risk_scorer {
             if (isset($grades[$userid])) {
                 $pct = $grades[$userid];
                 $gap = $pass > 0 ? max(0, min(1, ($pass - $pct) / $pass)) : 0;
-                $factors['grades'] = ['points' => $weights['grades'] * $gap, 'value' => round($pct * 100)];
+                $factors['grades'] = ['points' => $weights['grades'] * $gap, 'value' => round(round($pct * 100, 5))];
             } else {
                 $factors['grades'] = ['points' => 0, 'value' => null];
             }
 
-            $score = (int)round(array_sum(array_column($factors, 'points')));
+            // The inner call removes noise such as 57.499999999999993, which PHP 8.4 and later round down.
+            $score = (int)round(round(array_sum(array_column($factors, 'points')), 5));
             $score = max(0, min(100, $score));
             foreach ($factors as &$f) {
                 $f['points'] = round($f['points'], 1);

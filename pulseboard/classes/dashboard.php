@@ -160,7 +160,7 @@ final class dashboard {
             $r->factors = json_decode($r->factorsjson, true) ?: [];
             if (!$withgrades) {
                 unset($r->factors['grades']);
-                $r->score = max(0, min(100, (int)round(array_sum(array_column($r->factors, 'points')))));
+                $r->score = max(0, min(100, (int)round(round(array_sum(array_column($r->factors, 'points')), 5))));
                 $r->band = risk_scorer::band($r->score);
                 if ($r->band === 'low') {
                     continue;
@@ -198,7 +198,7 @@ final class dashboard {
      * @return string
      */
     public static function pct(?float $value): string {
-        return $value === null ? '–' : (string)round($value * 100) . ' %';
+        return $value === null ? '–' : (string)round(round($value * 100, 5)) . ' %';
     }
 
     /**

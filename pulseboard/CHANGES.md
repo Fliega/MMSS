@@ -10,6 +10,7 @@
 
 - The factor *grades* compares the course total with the maximum of the work that was marked, as the gradebook does. It used the maximum of the whole course, so that
   students looked weak as long as work was still ungraded. The scores are right after the next nightly run.
+- Percentages and scores that end on exactly one half are rounded up on every PHP version. PHP 8.4 rounded some of them down.
 
 ## 1.1.0 (2026-12-27)
 
