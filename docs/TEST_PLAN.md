@@ -164,7 +164,7 @@ The tests use neither a network nor a model.
 - [ ] TP-220 `teacher` and `second` open the same student. Both save. The second one gets "Not saved" with the name of the first, and
   the first grade is still stored. Saving again replaces it. Auto: `test_two_graders`.
 - [ ] TP-221 Lock or override the grade in the gradebook, then save: the page says that it was not saved. Auto: `test_locked_grade`.
-- [ ] TP-222 Marking workflow, state *Released*: the same.
+- [ ] TP-222 Marking workflow, state *Released*, Moodle 5.2 or later: the same. Older versions let graders change released grades.
 - [ ] TP-223 Scale without a rubric, marking guide, several markers: a hint with a link to the standard page instead of a grade
   field. Auto: `test_unsupported_methods`.
 - [ ] TP-224 Give the assignment with the scale a rubric. The most points give "Pass with distinction", the fewest "Not yet", the
@@ -179,7 +179,38 @@ The tests use neither a network nor a model.
   also in a group for which *Enable participation* is off. All 40 are "Submitted". Grade the one who submitted: 39 stay to
   grade, in the list and on the overview. Allow another attempt: nobody is graded any more. Auto:
   `test_team_members_wait_for_a_grade`.
-- [ ] TP-231 Blind marking: neither the list, the file names, the messages nor the source of the page contain a name.
+- [ ] TP-254 Team assignment, a team without grades: the members are listed next to *Save and next*, and *Whole team* is selected. Save 15
+  with "Good, but n<30". The list shows all of them as graded, each of them reads grade and feedback, and the log has one entry per
+  member. Auto: `test_whole_team`, `grading.feature`.
+- [ ] TP-255 Give one member 18 with *Only this person*, then open another one: *Only this person* is selected, and the page names the
+  member with 18.00. Choose *Whole team*, save 16: a question shows the name and 18.00. *Cancel*, the Escape key and the cross save
+  nothing. *Replace and save* gives everybody 16. Auto: `test_different_grade`, `grader.test.mjs`.
+- [ ] TP-256 The same with equal grades and other feedback for one member: the question comes as well. Auto:
+  `test_different_feedback`.
+- [ ] TP-257 While that question is open, `second` gives the member 12. *Replace and save* asks again, now with 12.00. Auto:
+  `grader.test.mjs`.
+- [ ] TP-258 Lock, override or release (marking workflow, Moodle 5.2 or later) the grade of one member, then save another grade for the team: a message with
+  this name, and nobody has the new grade. Auto: `test_locked_member`.
+- [ ] TP-259 Separate groups, `tutor` sees two of three members: *Whole team (3)* cannot be selected, the page says "1" and no name. The same
+  with marker allocation when one member has another marker. Auto: `test_members_out_of_sight`, `test_members_of_another_marker`.
+- [ ] TP-260 Open a member, take another one out of the team in a second tab, save: nothing is saved, and the list is shorter. Save again:
+  the person who left has no grade. Auto: `test_team_that_changes`.
+- [ ] TP-261 Two students without a team. Before one of them submits, there is no choice. Afterwards both belong to "Default group". With
+  *Require group to make submission* there is no choice again. Auto: `test_people_without_a_team`.
+- [ ] TP-262 *Require all group members submit*, one of 40 has submitted: the others have the label "has not submitted yet", and all
+  get the grade. Auto: `test_everybody_has_to_submit`.
+- [ ] TP-263 Grade to pass 12, attempts reopened until pass. Save 10 for a team: every member has 10 in the gradebook, and the team has one
+  new attempt, not one for each member. Auto: `test_next_attempt`.
+- [ ] TP-264 Team assignment with blind marking, as `tutor`: list, question and messages have participant numbers and no name of the team.
+  Auto: `test_blind_marking`.
+- [ ] TP-265 In the standard grader, write feedback with a picture for one member only. In GradeFlow, save for the whole team: every member
+  sees the picture. Auto: `test_picture_in_feedback`.
+- [ ] TP-266 Choose *Only this person*, type feedback, press `J` and `K`: text and choice are back. Auto: `grader.test.mjs`.
+- [ ] TP-267 Save a team and press `J` at once, so that the next member is open before the answer: this member shows the new grade, and
+  what you typed there is kept. Auto: `grader.test.mjs`.
+- [ ] TP-268 Calibration report: a team of three with the same rubric counts as one. Auto: `test_calibration_counts_a_team_once`.
+- [ ] TP-231 Blind marking: neither the list, file names on the page nor the messages contain a name. Addresses of files and web services
+  do, see the reference.
 - [ ] TP-232 As `tutor`, call `local_gradeflow_get_submission`, `save_grade`, `save_note` and `draft_feedback` for a student of another
   group: refused. Auto: `access_test`.
 - [ ] TP-233 Suspend a student who has a grade. The progress on the overview no longer counts that person.

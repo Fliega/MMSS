@@ -142,10 +142,11 @@ final class assignment {
      * Whether Moodle would refuse a new grade: locked or overridden in the gradebook, or already released.
      *
      * @param int $userid
+     * @param \stdClass|null $gradebook Result of grade_get_grades(), when several people are checked.
      * @return bool
      */
-    public function is_locked(int $userid): bool {
-        return $this->assign->grading_disabled($userid)
+    public function is_locked(int $userid, ?\stdClass $gradebook = null): bool {
+        return $this->assign->grading_disabled($userid, true, $gradebook)
             || (method_exists($this->assign, 'grading_locked') && $this->assign->grading_locked($userid));
     }
 
@@ -247,12 +248,12 @@ final class assignment {
     }
 
     /**
-     * Throw unless the grader may see the student in any of the groups. The group that is chosen at the moment does not count:
-     * another tab can change it while a grade is being written here.
+     * Participants the grader may see in any of the groups. The group that is chosen at the moment does not count: another tab can
+     * change it while a grade is being written here.
      *
-     * @param int $userid
+     * @return int[]
      */
-    public function require_participant(int $userid): void {
+    public function visible_ids(): array {
         $groupids = [0];
         if (
             groups_get_activity_groupmode($this->cm, $this->course) == SEPARATEGROUPS
@@ -261,12 +262,22 @@ final class assignment {
             // Without a group of your own there is nobody to grade.
             $groupids = array_keys(groups_get_activity_allowed_groups($this->cm));
         }
+        $userids = [];
         foreach ($groupids as $groupid) {
-            if (array_key_exists($userid, $this->assign->list_participants($groupid, true))) {
-                return;
-            }
+            $userids += $this->assign->list_participants($groupid, true);
         }
-        throw new \moodle_exception('error:notparticipant', 'local_gradeflow');
+        return array_map('intval', array_keys($userids));
+    }
+
+    /**
+     * Throw unless the grader may see the student.
+     *
+     * @param int $userid
+     */
+    public function require_participant(int $userid): void {
+        if (!in_array($userid, $this->visible_ids(), true)) {
+            throw new \moodle_exception('error:notparticipant', 'local_gradeflow');
+        }
     }
 
     /**
@@ -339,6 +350,7 @@ final class assignment {
         $grade = $this->assign->get_user_grade($userid, false);
         $comment = $grade ? $DB->get_record('assignfeedback_comments', ['grade' => $grade->id]) : null;
         $rubric = $this->rubric();
+        $team = local\teammates::find($this, $userid);
         return [
             'userid' => $userid,
             'label' => $this->label($user),
@@ -352,7 +364,7 @@ final class assignment {
             'gradetime' => self::grade_time($grade, $comment),
             'criteria' => $rubric ? $this->rubric_state($rubric, $grade ? (int)$grade->id : 0) : [],
             'notes' => annotation_manager::list((int)$this->cm->id, $userid),
-        ];
+        ] + ($team ? ['team' => $team->export()] : []);
     }
 
     /**

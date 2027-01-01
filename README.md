@@ -40,15 +40,15 @@ of Moodle (`public/local` from 5.1), keep the names, and open *Site administrati
 ## Quality
 
 <details>
-<summary>175 unit tests, 220 submissions graded in a row, a course with 58,800 log entries. Not tried with paid AI services.</summary>
+<summary>193 unit tests, 220 submissions graded in a row, a course with 58,800 log entries. Not tried with paid AI services.</summary>
 
 <br>
 
-| What | How much (version 1.1.2 of CourseForge and PulseBoard, 1.1.1 of GradeFlow; the rows marked * were measured with 1.1.0) |
+| What | How much (version 1.1.2 of CourseForge and PulseBoard, 1.2.0 of GradeFlow; the rows marked * were measured with 1.1.0) |
 |---|---|
-| Unit tests | 175 tests with 747 checks (71, 50 and 54 tests), Moodle 4.5 and 5.3, each on PostgreSQL and MariaDB |
-| Browser tests | 19 scenarios with 303 steps in Chrome, Moodle 4.5 and 5.3; the versions before also in Firefox |
-| JavaScript tests | 68 tests, also with a server that refuses, hangs or has ended the login |
+| Unit tests | 193 tests with 900 checks (71, 68 and 54 tests), Moodle 4.5 and 5.3, each on PostgreSQL and MariaDB |
+| Browser tests | 21 scenarios with 369 steps in Chrome, Moodle 4.5 and 5.3; the versions before also in Firefox |
+| JavaScript tests | 82 tests, also with a server that refuses, hangs or has ended the login |
 | Size * | 240 students with 220 submissions graded one after the other; a course with 300 students and 58,800 log entries; 146 courses in one board pack |
 | Figures * | Grades compared with the gradebook, activity and mastery compared with separate database counts |
 | Local model * | Three blueprints with `qwen2.5:7b`, 115 to 154 seconds each |

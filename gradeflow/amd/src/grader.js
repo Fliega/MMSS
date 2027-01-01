@@ -25,6 +25,8 @@
 /* eslint-disable no-nested-ternary */
 
 import Templates from 'core/templates';
+import ModalEvents from 'core/modal_events';
+import ModalSaveCancel from 'core/modal_save_cancel';
 import Notification from 'core/notification';
 import Pending from 'core/pending';
 import {add as addToast} from 'core/toast';
@@ -43,12 +45,18 @@ const MAXAGE = 5 * 60 * 1000;
 /** @var {Number} Milliseconds for a feedback draft. The server gives up after five minutes and then says why. */
 const DRAFTLIMIT = 330 * 1000;
 
+/** @var {Number} Milliseconds for the grade of a whole team. Moodle writes one member after the other. */
+const TEAMLIMIT = 180 * 1000;
+
+/** @var {String[]} Refusals that name people. Their message is text, while the dialogue for errors prints HTML. */
+const NAMING = ['error:gradechanged', 'error:teamlocked'];
+
 const STRINGS = [
     'saved', 'savedgrade', 'progresstext', 'draftrestored', 'drafting', 'drafted', 'snippetadded', 'snippetdeleted',
     'noteadded', 'notedeleted', 'prefssaved', 'rubrictotal', 'status_submitted', 'status_draft', 'status_new',
     'status_reopened', 'notetype_note', 'notetype_praise', 'notetype_issue', 'scope_personal', 'scope_course',
     'scope_site', 'graded', 'notsubmitted', 'allgraded', 'draftoutdated', 'draftedother',
-    'notsaved', 'savedpartly', 'draftbusy',
+    'notsaved', 'savedpartly', 'draftbusy', 'savedteam', 'teamchanged', 'teamreplace', 'teamreplacebutton', 'teamreplacetext',
 ];
 
 /**
@@ -61,7 +69,20 @@ const STRINGS = [
 const sameState = (a, b) => {
     const flat = (state) => JSON.stringify([Object.entries(state.levels || {}).sort(), state.grade ?? '', state.feedback || '',
         (state.note || '').trim()]);
-    return flat(a) === flat(b);
+    // A draft only knows for whom the grade is when that was changed by hand.
+    return flat(a) === flat(b) && (a.team ?? b.team) === (b.team ?? a.team);
+};
+
+/**
+ * Text as HTML, for the parts of Moodle that print HTML.
+ *
+ * @param {String} text
+ * @returns {String}
+ */
+const escaped = (text) => {
+    const safe = document.createElement('div');
+    safe.textContent = text;
+    return safe.innerHTML;
 };
 
 /**
@@ -270,8 +291,23 @@ class Workspace {
             sitecomments: this.config.sitecomments,
             notes: data.notes.map(n => ({...n, typelabel: this.str['notetype_' + n.type]})),
             hasnotes: data.notes.length > 0,
+            team: this.teamContext(data.team),
             notetypes: ['note', 'praise', 'issue'].map(t => ({value: t, label: this.str['notetype_' + t]})),
         };
+    }
+
+    /**
+     * Template context for the choice between the whole team and one person.
+     *
+     * @param {Object|undefined} team
+     * @returns {Object|null}
+     */
+    teamContext(team) {
+        return team ? {
+            ...team,
+            size: team.members.length + team.hidden,
+            others: team.members.filter(m => m.different).map(m => `${m.label} (${m.grade})`).join(', '),
+        } : null;
     }
 
     /**
@@ -362,17 +398,17 @@ class Workspace {
     /**
      * Collect the form state.
      *
-     * @returns {{levels: Object, grade: String, feedback: String, note: String}}
+     * @returns {{levels: Object, grade: String, feedback: String, note: String, team: String|undefined}}
      */
     formState() {
         const form = this.region('gradeform');
         const levels = {};
-        form.querySelectorAll('input[type=radio]:checked').forEach(r => {
+        form.querySelectorAll('[data-criterion] input:checked').forEach(r => {
             levels[r.closest('[data-criterion]').dataset.criterion] = parseInt(r.value, 10);
         });
         const grade = form.querySelector('[name=grade]');
         return {levels, grade: grade ? grade.value : '', feedback: form.querySelector('[name=feedback]').value,
-            note: this.region('notetext').value};
+            note: this.region('notetext').value, team: form.querySelector('[name=team]:checked')?.value};
     }
 
     /**
@@ -419,6 +455,7 @@ class Workspace {
         try {
             const draft = JSON.stringify({
                 levels: state.levels, grade: state.grade, feedback: state.feedback, note: state.note,
+                team: state.team === student.stored.team ? undefined : state.team,
                 time: Date.now(),
                 gradetime: student.gradetime,
             });
@@ -463,10 +500,43 @@ class Workspace {
             grade.value = draft.grade;
         }
         form.querySelector('[name=feedback]').value = draft.feedback || '';
+        this.chooseTeam(draft.team);
         this.region('notetext').value = draft.note || '';
         const outdated = draft.gradetime === undefined ? draft.time / 1000 < this.current.gradetime
             : draft.gradetime !== this.current.gradetime;
         this.region('saved').textContent = outdated ? this.str.draftoutdated : this.str.draftrestored;
+    }
+
+    /**
+     * Choose for whom the grade is, unless that is not possible for this team.
+     *
+     * @param {String|undefined} choice
+     */
+    chooseTeam(choice) {
+        const input = [...this.region('team').querySelectorAll('input')].find(i => i.value === choice);
+        if (input && !input.disabled) {
+            input.checked = true;
+        }
+    }
+
+    /**
+     * Show the members of the team as they are now. What the grader has chosen stays.
+     *
+     * @param {Object} student
+     * @param {Object|undefined} team
+     */
+    async refreshTeam(student, team) {
+        student.team = team;
+        if (this.current !== student) {
+            return;
+        }
+        const {html, js} = await render('local_gradeflow/student', this.context(student, 0));
+        if (this.current !== student) {
+            return;
+        }
+        const {team: choice} = this.formState();
+        this.replacePart('[data-region="lgf-team"]', html, js);
+        this.chooseTeam(choice);
     }
 
     /**
@@ -503,13 +573,12 @@ class Workspace {
     }
 
     /**
-     * Validate and save, then move on when the grader wants that.
+     * Mark what is missing or wrong in the form.
      *
-     * @returns {Promise}
+     * @returns {Boolean} Whether the form can be sent.
      */
-    async save() {
+    validate() {
         const form = this.region('gradeform');
-        const state = this.formState();
         let valid = true;
         form.querySelectorAll('[data-criterion]').forEach(fs => {
             const missing = !fs.querySelector('input:checked');
@@ -531,41 +600,60 @@ class Workspace {
                 valid = false;
             }
         }
+        return valid;
+    }
+
+    /**
+     * Validate and save, then move on when the grader wants that.
+     *
+     * @returns {Promise}
+     */
+    async save() {
+        const valid = this.validate();
+        const state = this.formState();
         // The grader may open somebody else before the answer comes.
         const student = this.current;
         const index = this.index;
         if (!valid || this.saving.has(student.userid)) {
             return;
         }
-        this.saving.add(student.userid);
-        const pending = new Pending('local_gradeflow/save');
+        const members = student.team ? student.team.members.map(m => m.userid) : [student.userid];
+        const targets = state.team === 'whole' ? members : [student.userid];
+        const held = targets.filter(userid => !this.saving.has(userid));
+        held.forEach(userid => this.saving.add(userid));
+        // A question to the grader ends this one and starts another.
+        const waiting = {pending: new Pending('local_gradeflow/save')};
         this.saveButton().disabled = true;
         this.storeDraft(student, state);
         try {
-            const result = await call('local_gradeflow_save_grade', {
-                cmid: this.config.cmid,
-                userid: student.userid,
-                grade: state.grade,
-                levels: JSON.stringify(state.levels),
-                feedback: state.feedback,
-                gradetime: student.gradetime,
-            });
+            const result = await this.send(student, state, members, waiting);
+            // What the page keeps about the others is old in any case: it compares them with this learner.
+            members.forEach(userid => this.cache.delete(userid));
+            if (result.refused) {
+                await this.showRefused(student, result);
+                return;
+            }
             // Whatever was typed while the grade was on its way is newer than what was saved.
             const newest = this.current === student ? this.formState() : this.readDraft(student.userid) ?? state;
             const complete = sameState(newest, {...state, note: ''});
-            this.cache.delete(student.userid);
             student.gradetime = result.gradetime;
             student.stored = {...state, note: ''};
             this.storeDraft(student, newest);
-            this.students[index].graded = result.graded;
+            this.students.filter(s => targets.includes(s.userid)).forEach(s => {
+                s.graded = result.graded;
+            });
             this.renderCohort();
             this.highlightCohort();
             this.updateProgress(result.gradedcount, result.total);
             // A toast prints HTML, and the name of the learner is text.
-            const safe = document.createElement('div');
-            safe.textContent = this.str.savedgrade.replace('{$a}', () => student.label);
-            addToast(safe.innerHTML);
+            addToast(state.team === 'whole' ? this.str.savedteam.replace('{$a}', targets.length)
+                : escaped(this.str.savedgrade.replace('{$a}', () => student.label)));
+            await this.refreshTeam(student, result.team);
             if (this.wanted !== index) {
+                if (this.wanted === this.index && targets.includes(this.current.userid)) {
+                    // The grader went on to another member, who has got the grade as well by now. Unsaved entries come back.
+                    await this.open(this.index);
+                }
                 return;
             }
             this.region('saved').textContent = complete ? this.str.saved : this.str.savedpartly;
@@ -578,24 +666,98 @@ class Workspace {
                 }
             }
         } catch (e) {
-            if (e.errorcode === 'error:gradechanged') {
+            if (NAMING.includes(e.errorcode)) {
                 // Saving again replaces the other grade, now that the grader knows about it.
-                this.cache.delete(student.userid);
-                student.gradetime = (await this.fetch(student.userid).catch(() => student)).gradetime;
-                // An alert prints HTML, and the message holds the name of a person.
-                const safe = document.createElement('div');
-                safe.textContent = e.message;
-                Notification.alert(this.str.notsaved, safe.innerHTML);
+                members.forEach(userid => this.cache.delete(userid));
+                const fresh = await this.fetch(student.userid).catch(() => student);
+                await this.showRefused(student, fresh, escaped(e.message));
             } else {
                 report(e);
             }
         } finally {
-            this.saving.delete(student.userid);
-            if (this.current.userid === student.userid) {
-                this.saveButton().disabled = false;
-            }
-            pending.resolve();
+            held.forEach(userid => this.saving.delete(userid));
+            this.saveButton().disabled = this.saving.has(this.current.userid);
+            waiting.pending.resolve();
         }
+    }
+
+    /**
+     * Say that nothing was saved, and show the team as it is now.
+     *
+     * @param {Object} student
+     * @param {Object} latest What the server knows: gradetime and team, and why it refused.
+     * @param {String} message HTML.
+     */
+    async showRefused(student, latest, message = latest.refused === 'changed' ? this.str.teamchanged : '') {
+        student.gradetime = latest.gradetime;
+        await this.refreshTeam(student, latest.team);
+        if (message) {
+            Notification.alert(this.str.notsaved, message);
+        } else if (this.current === student) {
+            this.region('saved').textContent = this.str.notsaved;
+        }
+    }
+
+    /**
+     * Send the grade. When members of the team have another grade, ask once more with their names.
+     *
+     * @param {Object} student
+     * @param {Object} state Form state.
+     * @param {Number[]} members The team as the page shows it.
+     * @param {{pending: Pending}} waiting What the page waits for. While a question is open, it waits for the grader.
+     * @returns {Promise<Object>} The last answer of the server. "refused" tells that nothing was saved.
+     */
+    async send(student, state, members, waiting) {
+        const whole = state.team === 'whole';
+        const request = {
+            cmid: this.config.cmid,
+            userid: student.userid,
+            grade: state.grade,
+            levels: JSON.stringify(state.levels),
+            feedback: state.feedback,
+            gradetime: student.gradetime,
+            ...(whole ? {wholeteam: true, members} : {}),
+        };
+        const agreed = new Map();
+        for (;;) {
+            if (agreed.size) {
+                request.replace = [...agreed].map(([userid, token]) => ({userid, token}));
+            }
+            const result = await (whole ? call('local_gradeflow_save_grade', request, TEAMLIMIT)
+                : call('local_gradeflow_save_grade', request));
+            // Somebody else can change a grade while the question is open. Then it is asked again.
+            if (result.refused !== 'different' || !await this.mayReplace(result.conflicts, waiting)) {
+                return result;
+            }
+            result.conflicts.forEach(c => agreed.set(c.userid, c.token));
+        }
+    }
+
+    /**
+     * Ask whether the grades of other members may be replaced.
+     *
+     * @param {Object[]} conflicts
+     * @param {{pending: Pending}} waiting
+     * @returns {Promise<Boolean>}
+     */
+    async mayReplace(conflicts, waiting) {
+        const list = conflicts.map(c => `<li>${escaped(`${c.label}: ${c.grade}`)}</li>`).join('');
+        const modal = await ModalSaveCancel.create({
+            title: this.str.teamreplace,
+            body: `<p>${this.str.teamreplacetext}</p><ul>${list}</ul>`,
+            buttons: {save: this.str.teamreplacebutton},
+            removeOnClose: true,
+        });
+        // The helpers of core/notification hear only the button "Cancel". Escape and the cross are an answer too.
+        const answer = new Promise(resolve => {
+            modal.getRoot().on(ModalEvents.save, () => resolve(true));
+            modal.getRoot().on(ModalEvents.hidden, () => resolve(false));
+        });
+        await modal.show();
+        waiting.pending.resolve();
+        const agreed = await answer;
+        waiting.pending = new Pending('local_gradeflow/save');
+        return agreed;
     }
 
     /**
@@ -672,9 +834,7 @@ class Workspace {
             } else {
                 const kept = this.readDraft(student.userid) || state;
                 this.storeDraft(student, {...kept, feedback: join(kept.feedback || '')});
-                const safe = document.createElement('div');
-                safe.textContent = this.str.draftedother.replace('{$a}', () => student.label);
-                addToast(safe.innerHTML);
+                addToast(escaped(this.str.draftedother.replace('{$a}', () => student.label)));
             }
         } catch (e) {
             this.region('draftstate').textContent = '';
@@ -882,7 +1042,8 @@ class Workspace {
      * @param {KeyboardEvent} e
      */
     keydown(e) {
-        if (!this.current) {
+        if (!this.current || e.target.closest('[role=dialog]')) {
+            // A question about this learner is open.
             return;
         }
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {

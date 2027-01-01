@@ -6,6 +6,15 @@
 -->
 # GradeFlow change log
 
+## 1.2.0 (2027-01-01)
+
+- In a team assignment, one grade can be saved for the whole team. The page lists the members beside the button, and the choice "Whole
+  team" or "Only this person". It starts with the whole team, unless a member has another grade or feedback, or a grade that is locked.
+- A different grade or feedback of a member is replaced only after a question that shows names and grades. Either all members get the new
+  grade or nobody does.
+- The calibration report counts a grade that a grader gave to several members of a team once, not once for each member.
+- With a rubric and "Reopened: automatically until pass", the event for PulseBoard had no grade when saving opened the next attempt.
+
 ## 1.1.1 (2027-01-01)
 
 - An ended login or a server that does not answer no longer opens the login page or blocks the page. A message says what happened, and grade,

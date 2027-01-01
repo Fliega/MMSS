@@ -14,7 +14,7 @@
     You should have received a copy of the GNU General Public License
     along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
-    @copyright  2026 Fliega {@link https://github.com/Fliega}
+    @copyright  2026 Fliega {@link http://fliega.com}
     @author     Fliega
     @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 }}
@@ -34,7 +34,9 @@
                       "levels": [{"id": 11, "key": 1, "definition": "Weak", "score": 1, "selected": false},
                                  {"id": 12, "key": 2, "definition": "Strong", "score": 4, "selected": true}]}],
         "grade": "", "maxgrade": 100, "feedback": "", "ai": true, "notes": [{"id": 1, "page": 2, "type": "issue", "typelabel": "Issue", "text": "Quelle fehlt"}],
-        "hasnotes": true, "notetypes": [{"value": "note", "label": "Note"}], "canshare": true, "sitecomments": false
+        "hasnotes": true, "notetypes": [{"value": "note", "label": "Note"}], "canshare": true, "sitecomments": false,
+        "team": {"name": "Lab 1", "whole": false, "hidden": 0, "size": 2, "others": "Jonas Weber (80.00)",
+                 "members": [{"label": "Lena Müller", "locked": false, "missing": false}, {"label": "Jonas Weber", "locked": true, "missing": false}]}
     }
 }}
 <div class="row g-3 lgf-student" data-userid="{{userid}}">
@@ -133,6 +135,31 @@
                     <button type="button" class="btn btn-outline-secondary" data-action="lgf-addsnippet">{{#str}} add, local_gradeflow {{/str}}</button>
                 </div>
             </details>
+
+            <div data-region="lgf-team">
+                {{#team}}
+                <fieldset class="lgf-team border rounded p-2 mb-3">
+                    <legend class="h6">{{#name}}{{#str}} teamname, local_gradeflow, {{name}} {{/str}}{{/name}}{{^name}}{{#str}} team, local_gradeflow {{/str}}{{/name}}</legend>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="team" value="whole" id="lgf-teamwhole" {{#whole}}checked{{/whole}} {{#hidden}}disabled aria-describedby="lgf-teamhidden"{{/hidden}}>
+                        <label class="form-check-label" for="lgf-teamwhole">{{#str}} teamwhole, local_gradeflow, {{size}} {{/str}}</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="team" value="one" id="lgf-teamone" {{^whole}}checked{{/whole}} {{#others}}aria-describedby="lgf-teamothers"{{/others}}>
+                        <label class="form-check-label" for="lgf-teamone">{{#str}} teamone, local_gradeflow {{/str}}</label>
+                    </div>
+                    {{#hidden}}<p class="small mt-2 mb-0" id="lgf-teamhidden">{{#str}} teamhidden, local_gradeflow, {{hidden}} {{/str}}</p>{{/hidden}}
+                    {{#others}}<p class="small mt-2 mb-0" id="lgf-teamothers">{{#str}} teamdifferent, local_gradeflow, {{others}} {{/str}}</p>{{/others}}
+                    <div class="lgf-teamlist mt-2" role="group" tabindex="0" aria-label="{{#str}} teammembers, local_gradeflow {{/str}}">
+                        <ul class="list-unstyled small mb-0">
+                            {{#members}}
+                            <li>{{label}}{{#locked}} <span class="badge text-bg-secondary">{{#str}} teamlocked, local_gradeflow {{/str}}</span>{{/locked}}{{#missing}} <span class="badge text-bg-warning">{{#str}} teammissing, local_gradeflow {{/str}}</span>{{/missing}}</li>
+                            {{/members}}
+                        </ul>
+                    </div>
+                </fieldset>
+                {{/team}}
+            </div>
 
             <div class="d-flex gap-2 mb-3">
                 <button type="submit" class="btn btn-primary" data-action="lgf-save">{{#str}} saveandnext, local_gradeflow {{/str}}</button>

@@ -27,6 +27,7 @@ namespace local_gradeflow\external;
 
 use core_external\external_api;
 use core_external\external_function_parameters;
+use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
 
@@ -54,6 +55,22 @@ class save_grade extends external_api {
                 VALUE_DEFAULT,
                 -1
             ),
+            'wholeteam' => new external_value(PARAM_BOOL, 'Save for all members of the team', VALUE_DEFAULT, false),
+            'members' => new external_multiple_structure(
+                new external_value(PARAM_INT, 'Student id'),
+                'With wholeteam: the members the grader has seen. Nothing is saved when the team is another one by now',
+                VALUE_DEFAULT,
+                []
+            ),
+            'replace' => new external_multiple_structure(
+                new external_single_structure([
+                    'userid' => new external_value(PARAM_INT, 'Student id'),
+                    'token' => new external_value(PARAM_ALPHANUM, 'Token of the conflict'),
+                ]),
+                'With wholeteam: conflicts of an earlier answer that the grader agreed to replace',
+                VALUE_DEFAULT,
+                []
+            ),
         ]);
     }
 
@@ -66,6 +83,9 @@ class save_grade extends external_api {
      * @param string $levels Rubric selection
      * @param string $feedback Feedback
      * @param int $gradetime When the grade was last saved, as the grader knows it
+     * @param bool $wholeteam Save for all members of the team
+     * @param array $members Members the grader has seen
+     * @param array $replace Conflicts the grader agreed to replace
      * @return array
      */
     public static function execute(
@@ -74,10 +94,14 @@ class save_grade extends external_api {
         string $grade,
         string $levels,
         string $feedback,
-        int $gradetime = -1
+        int $gradetime = -1,
+        bool $wholeteam = false,
+        array $members = [],
+        array $replace = []
     ): array {
         $params = self::validate_parameters(self::execute_parameters(), ['cmid' => $cmid, 'userid' => $userid,
-            'grade' => $grade, 'levels' => $levels, 'feedback' => $feedback, 'gradetime' => $gradetime]);
+            'grade' => $grade, 'levels' => $levels, 'feedback' => $feedback, 'gradetime' => $gradetime,
+            'wholeteam' => $wholeteam, 'members' => $members, 'replace' => $replace]);
         $assignment = new \local_gradeflow\assignment($params['cmid']);
         self::validate_context($assignment->context);
         $assignment->require_grader();
@@ -99,11 +123,14 @@ class save_grade extends external_api {
             $grade,
             $levels,
             $params['feedback'],
-            $params['gradetime'] >= 0 ? $params['gradetime'] : null
+            $params['gradetime'] >= 0 ? $params['gradetime'] : null,
+            $params['wholeteam'] ? ['members' => $params['members'],
+                'replace' => array_column($params['replace'], 'token', 'userid')] : null
         );
         $manifest = $assignment->manifest();
-        return ['grade' => $result['grade'], 'graded' => $result['graded'], 'gradetime' => $result['gradetime'],
-            'gradedcount' => $manifest['graded'], 'total' => $manifest['total']];
+        $team = \local_gradeflow\local\teammates::find($assignment, $params['userid']);
+        return $result + ['gradedcount' => $manifest['graded'], 'total' => $manifest['total']]
+            + ($team ? ['team' => $team->export()] : []);
     }
 
     /**
@@ -118,6 +145,17 @@ class save_grade extends external_api {
             'gradetime' => new external_value(PARAM_INT, 'When grade and feedback were saved'),
             'gradedcount' => new external_value(PARAM_INT, 'Graded participants'),
             'total' => new external_value(PARAM_INT, 'Participants'),
+            'refused' => new external_value(
+                PARAM_ALPHA,
+                'Empty when saved. "changed": the team is another one by now. "different": see conflicts. Nothing is saved then'
+            ),
+            'conflicts' => new external_multiple_structure(new external_single_structure([
+                'userid' => new external_value(PARAM_INT, 'Student id'),
+                'label' => new external_value(PARAM_RAW, 'Name or blind participant label'),
+                'grade' => new external_value(PARAM_RAW, 'Current grade as text'),
+                'token' => new external_value(PARAM_ALPHANUM, 'Send it back in replace to replace this grade'),
+            ]), 'Members with a different grade or feedback'),
+            'team' => get_submission::team_structure(),
         ]);
     }
 }

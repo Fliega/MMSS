@@ -107,6 +107,28 @@ class get_submission extends external_api {
                 'type' => new external_value(PARAM_ALPHA, 'Type'),
                 'text' => new external_value(PARAM_RAW, 'Text'),
             ])),
+            'team' => self::team_structure(),
         ]);
+    }
+
+    /**
+     * The people who can get the grade together.
+     *
+     * @return external_single_structure
+     */
+    public static function team_structure(): external_single_structure {
+        return new external_single_structure([
+            'name' => new external_value(PARAM_RAW, 'Name of the team, empty with blind marking'),
+            'whole' => new external_value(PARAM_BOOL, 'Whether a grade for the whole team is the sensible default'),
+            'hidden' => new external_value(PARAM_INT, 'Members the grader may not grade. Above 0, the whole team is not possible'),
+            'members' => new external_multiple_structure(new external_single_structure([
+                'userid' => new external_value(PARAM_INT, 'Student id'),
+                'label' => new external_value(PARAM_RAW, 'Name or blind participant label'),
+                'grade' => new external_value(PARAM_RAW, 'Current grade as text, a dash without one'),
+                'different' => new external_value(PARAM_BOOL, 'Grade or feedback differs from the one of the requested student'),
+                'locked' => new external_value(PARAM_BOOL, 'The grade cannot be changed'),
+                'missing' => new external_value(PARAM_BOOL, 'Has to submit as well and did not yet'),
+            ])),
+        ], 'Only in a team assignment, when somebody else belongs to the team', VALUE_OPTIONAL);
     }
 }
