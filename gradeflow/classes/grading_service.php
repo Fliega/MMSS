@@ -44,7 +44,9 @@ final class grading_service {
      * @param array $levels criterionid => levelid for rubric grading.
      * @param string $feedback Plain text feedback, stored as HTML in the feedback comments plugin.
      * @param int|null $gradetime Time of the last change the grader knows of, null to save in any case.
-     * @return array{grade: float|null, graded: bool, gradetime: int}
+     * @param array|null $team Null saves for this learner only. For the whole team: members (user ids the grader has seen) and
+     *     replace (user id => token of the differences the grader agreed to replace).
+     * @return array{grade: float|null, graded: bool, gradetime: int, refused: string, conflicts: array}
      */
     public static function save(
         assignment $assignment,
@@ -52,17 +54,24 @@ final class grading_service {
         ?float $grade,
         array $levels,
         string $feedback,
-        ?int $gradetime = null
+        ?int $gradetime = null,
+        ?array $team = null
     ): array {
         $assignment->require_grader();
-        // Two graders of the same learner go one after the other, so the second hears about the first.
+        // Two graders of the same learner go one after the other, so the second hears about the first. A team has one lock, also
+        // when a grade is for one member: another grader may be saving for all of them.
+        $key = $userid;
+        if ($assignment->assign->get_instance()->teamsubmission) {
+            $group = $assignment->assign->get_submission_group($userid);
+            $key = 'team' . ($group ? $group->id : 0);
+        }
         $lock = \core\lock\lock_config::get_lock_factory('local_gradeflow')
-            ->get_lock('grade_' . $assignment->cm->id . '_' . $userid, 10);
+            ->get_lock('grade_' . $assignment->cm->id . '_' . $key, 10);
         if (!$lock) {
             throw new \moodle_exception('error:busy', 'local_gradeflow');
         }
         try {
-            return self::save_locked($assignment, $userid, $grade, $levels, $feedback, $gradetime);
+            return self::save_locked($assignment, $userid, $grade, $levels, $feedback, $gradetime, $team);
         } finally {
             $lock->release();
         }
@@ -77,7 +86,8 @@ final class grading_service {
      * @param array $levels
      * @param string $feedback
      * @param int|null $gradetime
-     * @return array{grade: float|null, graded: bool, gradetime: int}
+     * @param array|null $team
+     * @return array{grade: float|null, graded: bool, gradetime: int, refused: string, conflicts: array}
      */
     private static function save_locked(
         assignment $assignment,
@@ -85,7 +95,8 @@ final class grading_service {
         ?float $grade,
         array $levels,
         string $feedback,
-        ?int $gradetime
+        ?int $gradetime,
+        ?array $team
     ): array {
         global $DB;
         if ($reason = $assignment->unsupported()) {
@@ -100,6 +111,7 @@ final class grading_service {
         $comment = $previous ? $DB->get_record('assignfeedback_comments', ['grade' => $previous->id]) : null;
         $rubric = $assignment->rubric();
         $scores = [];
+        $new = ['rubric' => (bool)$rubric, 'grade' => $grade, 'levels' => [], 'remarks' => [], 'text' => trim($feedback)];
         $same = true;
         if ($rubric) {
             $remarks = $previous ? self::remarks($rubric, (int)$previous->id) : [];
@@ -112,10 +124,12 @@ final class grading_service {
                 }
                 $same = $same && $level['selected'];
                 $criteria[$criterion['id']] = ['levelid' => $levelid, 'remark' => $remarks[$criterion['id']] ?? ''];
+                $new['levels'][$criterion['id']] = $levelid;
                 $scores[] = ['criterionid' => $criterion['id'], 'score' => $level['score'],
                     'maxscore' => $criterion['maxscore'], 'bloom' => $criterion['bloom'] ?? ''];
             }
             $data->advancedgrading = ['criteria' => $criteria];
+            $new['remarks'] = array_filter(array_map(static fn($c) => trim((string)$c['remark']), $criteria), 'strlen');
         } else {
             $max = $assignment->max_grade();
             if ($grade !== null && ($grade < 0 || $grade > $max)) {
@@ -154,19 +168,142 @@ final class grading_service {
             // The workspace shows plain text. Unchanged feedback keeps its links, lists and other formatting.
             $data->assignfeedbackcomments_editor = ['text' => $comment->commenttext, 'format' => $comment->commentformat];
         }
-        $assignment->assign->save_grade($userid, $data);
-
-        $saved = $assignment->assign->get_user_grade($userid, false);
-        $value = ($saved && $saved->grade !== null && $saved->grade >= 0) ? (float)$saved->grade : null;
-        if ($rubric && $scores) {
-            rubric_graded::fire($assignment->context, (int)$saved->id, [
-                'criterion_scores' => $scores,
-                'grade' => $value,
-                'maxgrade' => $assignment->max_grade(),
-            ], $userid);
+        $userids = [$userid];
+        if ($team !== null) {
+            $mates = local\teammates::find($assignment, $userid);
+            if ($mates && $mates->hidden) {
+                throw new \moodle_exception('error:teamhidden', 'local_gradeflow', '', $mates->hidden);
+            }
+            $known = array_map('intval', $team['members']);
+            if (!$mates || array_diff($mates->userids, $known) || array_diff($known, $mates->userids)) {
+                // Somebody joined or left the team. The grader has to see who gets the grade.
+                return self::result($previous, $comment, 'changed');
+            }
+            if ($locked = $mates->locked($new)) {
+                throw new \moodle_exception('error:teamlocked', 'local_gradeflow', '', implode(', ', $locked));
+            }
+            if ($conflicts = $mates->conflicts($new, $team['replace'])) {
+                return self::result($previous, $comment, 'different', $conflicts);
+            }
+            $userids = $mates->userids;
+            $data->applytoall = 1;
         }
+        // The grade belongs to this attempt, also when saving it opens the next one.
+        $instance = $assignment->assign->get_instance();
+        $submission = $instance->teamsubmission ? $assignment->assign->get_group_submission($userid, 0, false)
+            : $assignment->assign->get_user_submission($userid, false);
+        $attempt = $submission ? (int)$submission->attemptnumber : -1;
+        if ($team === null) {
+            $assignment->assign->save_grade($userid, $data);
+        } else {
+            self::save_team($assignment, $userid, $userids, $attempt, $data);
+        }
+
+        if ($rubric && $scores) {
+            foreach ($userids as $id) {
+                $graded = $assignment->assign->get_user_grade($id, false, $attempt);
+                rubric_graded::fire($assignment->context, (int)$graded->id, [
+                    'criterion_scores' => $scores,
+                    'grade' => self::value($graded),
+                    'maxgrade' => $assignment->max_grade(),
+                ], $id);
+            }
+        }
+        $saved = $assignment->assign->get_user_grade($userid, false);
         $comment = $saved ? $DB->get_record('assignfeedback_comments', ['grade' => $saved->id]) : null;
-        return ['grade' => $value, 'graded' => $value !== null, 'gradetime' => assignment::grade_time($saved, $comment)];
+        return self::result($saved, $comment);
+    }
+
+    /**
+     * Save for all members or for nobody.
+     *
+     * One call of assign::save_grade() does it, and not one for each member: when a grade opens the next attempt, Moodle has to
+     * know that the others still get theirs for the attempt before.
+     *
+     * @param assignment $assignment
+     * @param int $userid The learner who is open.
+     * @param int[] $userids All members.
+     * @param int $attempt
+     * @param \stdClass $data
+     */
+    private static function save_team(assignment $assignment, int $userid, array $userids, int $attempt, \stdClass $data): void {
+        global $DB;
+        \core_php_time_limit::raise(300);
+        $transaction = $DB->start_delegated_transaction();
+        try {
+            self::copy_feedback_files($assignment, $userid, $userids, $attempt, $data->assignfeedbackcomments_editor['text']);
+            $assignment->assign->save_grade($userid, $data);
+            $grades = [];
+            foreach ($userids as $id) {
+                $grades[] = self::value($assignment->assign->get_user_grade($id, false, $attempt));
+            }
+            // Moodle skips a member it cannot grade and reports success, for example when the gradebook was locked just now.
+            if (count(array_unique($grades, SORT_REGULAR)) > 1) {
+                throw new \moodle_exception('error:teamnotsaved', 'local_gradeflow');
+            }
+            $transaction->allow_commit();
+        } catch (\Throwable $e) {
+            $transaction->rollback($e);
+        }
+    }
+
+    /**
+     * Feedback written on the page of Moodle can hold pictures. Give every member a copy before the text that shows them.
+     *
+     * @param assignment $assignment
+     * @param int $userid
+     * @param int[] $userids
+     * @param int $attempt
+     * @param string $text
+     */
+    private static function copy_feedback_files(
+        assignment $assignment,
+        int $userid,
+        array $userids,
+        int $attempt,
+        string $text
+    ): void {
+        if (!str_contains($text, '@@PLUGINFILE@@')) {
+            return;
+        }
+        $storage = get_file_storage();
+        $contextid = $assignment->context->id;
+        $area = ['assignfeedback_comments', 'feedback'];
+        $source = (int)$assignment->assign->get_user_grade($userid, false, $attempt)->id;
+        $files = $storage->get_area_files($contextid, ...[...$area, $source, 'id', false]);
+        foreach (array_diff($userids, [$userid]) as $id) {
+            $target = (int)$assignment->assign->get_user_grade($id, true, $attempt)->id;
+            $storage->delete_area_files($contextid, ...[...$area, $target]);
+            foreach ($files as $file) {
+                $storage->create_file_from_storedfile(['itemid' => $target], $file);
+            }
+        }
+    }
+
+    /**
+     * Grade as a number.
+     *
+     * @param \stdClass|false|null $grade Row of assign_grades.
+     * @return float|null Null without a grade.
+     */
+    private static function value($grade): ?float {
+        return $grade && $grade->grade !== null && $grade->grade >= 0 ? (float)$grade->grade : null;
+    }
+
+    /**
+     * Answer for the page.
+     *
+     * @param \stdClass|false|null $grade Row of assign_grades.
+     * @param \stdClass|false|null $comment Row of assignfeedback_comments.
+     * @param string $refused Empty when saved, "changed" when the team is another one by now, "different" when members have a grade
+     *     or feedback of their own.
+     * @param array $conflicts Those members.
+     * @return array{grade: float|null, graded: bool, gradetime: int, refused: string, conflicts: array}
+     */
+    private static function result($grade, $comment, string $refused = '', array $conflicts = []): array {
+        $value = self::value($grade);
+        return ['grade' => $value, 'graded' => $value !== null, 'gradetime' => assignment::grade_time($grade, $comment),
+            'refused' => $refused, 'conflicts' => $conflicts];
     }
 
     /**
@@ -195,7 +332,7 @@ final class grading_service {
      * @param string $b
      * @return bool
      */
-    private static function same_text(string $a, string $b): bool {
+    public static function same_text(string $a, string $b): bool {
         return trim(preg_replace('/\s+/u', ' ', $a)) === trim(preg_replace('/\s+/u', ' ', $b));
     }
 }

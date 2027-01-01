@@ -132,6 +132,24 @@ for (const [state, message] of [['refused', 'error:connection'], ['down', 'error
     });
 }
 
+test('two requests that fail at the same moment after a new login both go through with the new key', async() => {
+    await open();
+    const {call} = await load('request');
+    const config = stubsOfMoodle('core/config');
+    const old = config.sesskey;
+    server.answers({
+        send_nudge: () => {
+            if (config.sesskey === old) {
+                throw refusal('invalidsesskey');
+            }
+            return {done: true};
+        },
+        'page.php': 'M.cfg = {"sesskey":"fresh","userId":3}',
+    });
+    const ask = () => call('local_pulseboard_send_nudge', {});
+    assert.deepEqual(await Promise.all([ask(), ask()]), [{done: true}, {done: true}]);
+});
+
 test('a server that never answers gives the form back', async(t) => {
     await open();
     pick(0);

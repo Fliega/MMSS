@@ -13,6 +13,38 @@
 The settings page and the main page of each plugin show which of the other two are installed. Links appear only for users
 who may open them.
 
+### Grades for teams
+
+In an assignment where students submit in groups, GradeFlow shows the members of the team next to *Save and next*, and a choice:
+
+- *Whole team*: every member gets the grade or the rubric, and the feedback. This is where the choice starts, as with *Apply grades and
+  feedback to entire group* in Moodle.
+- *Only this person*: the others keep what they have. The choice starts here when a member has another grade or feedback, or a grade that
+  cannot be changed. The page says who it is.
+
+What happens when the whole team is saved:
+
+| Situation | Result |
+| --- | --- |
+| A member has another grade or feedback | Nothing is saved yet. A question shows the names and grades. It comes back when one of them changes again before the answer |
+| A grade is locked, overridden or, from Moodle 5.2 on, already released | Nothing is saved, and the message names the person. Feedback alone can still be changed |
+| The grader may not see or grade a member (separate groups, another marker) | *Whole team* is not available. The page gives the number of these members and no names |
+| Somebody joined or left the team after the page was opened | Nothing is saved, and the page shows the new list. Who has left gets no grade |
+| Moodle cannot write one of the grades | Nobody gets the new grade |
+
+- Students in no team, or in several, belong to the default group of Moodle. They can get one grade together once that group has
+  submitted, and not at all when the assignment requires a group.
+- When all members have to submit, the list shows who did not. The grade is for them as well, as in Moodle.
+- The gradebook, the log and the notifications treat every member like somebody who was graded alone. The marking workflow state stays as
+  it is. The calibration report counts the grade once.
+- Notes of the graders and annotated PDF files are not copied to the other members.
+
+### Blind marking in GradeFlow
+
+The list, the members of a team, file names and messages show "Participant 123" instead of names, and the name of a team is left out.
+Two technical places still tell who it is, as on the grading page of Moodle: the address of a submitted file contains its real name, and
+addresses and web services contain the user id. Ask students to leave their names out of file names if that matters.
+
 ## Compatibility
 
 | | |

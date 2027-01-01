@@ -19,13 +19,14 @@ The submission on one side, the rubric on the other, and the next student with o
 - **Side by side**: PDF files and online texts next to the rubric or the grade
 - **Keyboard**: a number picks the level, Ctrl+Enter saves and opens the next student
 - **No waiting**: the next submissions are loaded while you read
+- **Team assignments**: one grade for the whole team, or only for the person who is open
 - **Comment bank**: search and insert your comments, or share them with everybody who marks
 - **Do we mark alike?**: a report compares the graders for each criterion of the rubric
 - **Grades stay in Moodle**: gradebook, marking workflow and blind marking go on as before
 - **With local_courseforge**: the rubric texts of courses built there become comments here
 - **With local_pulseboard**: the rubric scores you give count in its charts. Both plugins are optional
 
-*Limits: Not for marking guides, team grades or several markers for one submission; use the Moodle page there. Word files are downloaded, not shown. Not yet tried in Safari or on real phones.*
+*Limits: Not for marking guides or several markers for one submission; use the Moodle page there. Word files are downloaded, not shown. Not yet tried in Safari or on real phones.*
 
 ## Pictures
 

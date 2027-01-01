@@ -30,6 +30,7 @@ behave as they do with the standard grader.
 - Submissions loaded ahead, two by default, including PDF files up to a memory limit
 - Drafts of unsaved grades and feedback in the browser
 - Private notes of the grader for a page of a submission
+- In team assignments, one grade for the whole team or for one person, see [the reference](../docs/reference.md#grades-for-teams)
 
 ### Feedback
 
@@ -126,8 +127,8 @@ The workspace uses AJAX functions that require a logged-in session. No external 
 | Function | Parameters | Returns |
 | --- | --- | --- |
 | `local_gradeflow_get_manifest` | `cmid` | students in grading order with `submitted` and `graded` flags, totals |
-| `local_gradeflow_get_submission` | `cmid`, `userid` | status, files (`name`, `url`, `mimetype`, `ispdf`), online text, current grade with `gradetime`, rubric state, notes |
-| `local_gradeflow_save_grade` | `cmid`, `userid`, `grade`, `levels`, `feedback`, `gradetime` | saved grade, `gradetime`, `gradedcount`, `total` |
+| `local_gradeflow_get_submission` | `cmid`, `userid` | status, files (`name`, `url`, `mimetype`, `ispdf`), online text, current grade with `gradetime`, rubric state, notes, `team` in team assignments |
+| `local_gradeflow_save_grade` | `cmid`, `userid`, `grade`, `levels`, `feedback`, `gradetime`, `wholeteam`, `members`, `replace` | saved grade, `gradetime`, `gradedcount`, `total`, `refused`, `conflicts`, `team` |
 | `local_gradeflow_list_comments` | `cmid`, `query` | snippets with scope and usage |
 | `local_gradeflow_save_comment` | `cmid`, `text`, `scope`, `hint`, `id` | the snippet |
 | `local_gradeflow_use_comment` | `cmid`, `id` | `counted` |
@@ -167,7 +168,10 @@ The event data is described in [UPGRADING.md](../UPGRADING.md).
 - Saving waits for the server. Unsaved work is protected by drafts in the browser.
 - Rubrics and point grades are supported. For assignments with a marking guide, a scale without a rubric or several
   markers, the workspace links to the standard grading page.
-- A grade for the work of a team is saved for the one student who is open, not for the whole team.
+- A grade for the whole team needs a grader who may grade every member. Notes and annotated PDF files stay with the person they
+  were made for.
+- Blind marking hides names on the page, but the address of a submitted file contains its real name, and the web services contain
+  the user id. The grading page of Moodle does the same.
 
 ## Roadmap
 
@@ -182,5 +186,5 @@ Planned work is listed in the [roadmap of the suite](../ROADMAP.md).
 
 ## License
 
-Copyright 2026 [Fliega](https://github.com/Fliega). Licensed under the [GNU General Public License v3 or later](../LICENSE).
+Copyright 2026 [Fliega](http://fliega.com). Licensed under the [GNU General Public License v3 or later](../LICENSE).
 Provided without warranty; use at your own risk.

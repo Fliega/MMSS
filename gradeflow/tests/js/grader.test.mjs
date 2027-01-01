@@ -231,6 +231,24 @@ test('after a new login in another tab the grade is saved without a reload', asy
     assert.equal(shown(), NAMES[1]);
 });
 
+test('two requests that fail at the same moment after a new login both go through with the new key', async() => {
+    await open();
+    const {call} = await load('request');
+    const config = stubsOfMoodle('core/config');
+    const old = config.sesskey;
+    server.answers({
+        save_grade: () => {
+            if (config.sesskey === old) {
+                throw refusal('invalidsesskey');
+            }
+            return {done: true};
+        },
+        'page.php': 'M.cfg = {"sesskey":"fresh","userId":3}',
+    });
+    const ask = () => call('local_gradeflow_save_grade', {});
+    assert.deepEqual(await Promise.all([ask(), ask()]), [{done: true}, {done: true}]);
+});
+
 test('nothing is saved in the name of the next person at the same computer', async() => {
     await open({answers: {'page.php': 'M.cfg = {"sesskey":"fresh","userId":4}', save_grade: () => refusal('invalidsesskey')}});
     type(grade(), '50');
@@ -460,4 +478,199 @@ test('a draft written before the grade was changed is marked', async() => {
     await settle();
     assert.equal(feedback().value, 'Old');
     assert.equal(region('saved').textContent, text('draftoutdated'));
+});
+
+const member = (userid, more = {}) => ({userid, label: NAMES[userid - 11], grade: '-', different: false, locked: false, missing: false, ...more});
+const team = (more = {}) => ({name: 'Lab 1', whole: true, hidden: 0, members: [11, 12, 13].map((userid) => member(userid)), ...more});
+const answer = (more = {}) => ({grade: 70, graded: true, gradetime: 2000, gradedcount: 3, total: 3, refused: '', conflicts: [], team: team(), ...more});
+const choice = () => document.querySelector('[name=team]:checked')?.value;
+const choose = (value) => {
+    const input = document.querySelector(`[name=team][value=${value}]`);
+    input.checked = true;
+    send(input, 'change');
+};
+const together = (options = {}) => open({work: () => ({team: team()}), ...options, answers: {save_grade: answer(), ...options.answers}});
+
+test('without a team there is no choice, and the request is the one of before', async() => {
+    await open();
+    assert.equal(document.querySelector('[name=team]'), null);
+    type(grade(), '50');
+    submit();
+    await settle();
+    assert.deepEqual(Object.keys(server.named('save_grade')[0].args).sort(), ['cmid', 'feedback', 'grade', 'gradetime', 'levels', 'userid']);
+});
+
+test('the whole team is shown beside the button and gets the grade', async() => {
+    await together({prefs: {autoadvance: false}});
+    assert.equal(choice(), 'whole');
+    assert.match(region('team').textContent, /Team: Lab 1/);
+    assert.match(region('team').textContent, /Whole team \(3\)/);
+    assert.ok(region('team').textContent.includes(NAMES[1]), 'A name is text and never markup');
+    assert.equal(document.querySelector('img'), null);
+    type(grade(), '70');
+    submit();
+    await settle();
+    const [{args}] = server.named('save_grade');
+    assert.deepEqual([args.userid, args.wholeteam, args.members, args.replace], [11, true, [11, 12, 13], undefined]);
+    assert.equal(seen.toasts[0].message, 'Grade for the whole team saved. Members: 3.');
+    const badges = [...region('cohort').querySelectorAll('.badge')].map((badge) => badge.textContent);
+    assert.deepEqual(badges, Array(3).fill(text('graded')));
+    // The others are loaded again, now with the grade.
+    const before = server.named('get_submission').length;
+    key(document.body, 'j');
+    await settle();
+    assert.equal(server.named('get_submission').length, before + 1);
+});
+
+test('the next learner after a team is somebody of another team', async() => {
+    const pair = team({members: [member(11), member(12)]});
+    await together({work: (userid) => (userid === 13 ? {} : {team: pair}), answers: {save_grade: answer({team: pair})}});
+    type(grade(), '70');
+    submit();
+    await settle();
+    assert.equal(shown(), NAMES[2]);
+});
+
+test('a team with different grades starts with this person only and names the others', async() => {
+    const mixed = team({whole: false, members: [member(11), member(12, {grade: '80.00', different: true}), member(13)]});
+    await together({work: () => ({team: mixed}), answers: {save_grade: answer({team: mixed})}});
+    assert.equal(choice(), 'one');
+    assert.ok(document.querySelector('#lgf-teamothers').textContent.includes(`${NAMES[1]} (80.00)`));
+    type(grade(), '70');
+    submit();
+    await settle();
+    const [{args}] = server.named('save_grade');
+    assert.deepEqual([args.userid, 'wholeteam' in args], [11, false]);
+    assert.equal(shown(), NAMES[1], 'The others still wait');
+});
+
+test('members the grader may not grade make the whole team impossible', async() => {
+    await together({work: () => ({team: team({whole: false, hidden: 2, members: [member(11)]})})});
+    assert.equal(document.querySelector('[name=team][value=whole]').disabled, true);
+    assert.equal(choice(), 'one');
+    assert.match(region('team').textContent, /Whole team \(3\)/);
+    assert.match(document.querySelector('#lgf-teamhidden').textContent, /may not see or grade: 2\./);
+});
+
+test('other grades are replaced only after a question with names and grades', async() => {
+    const conflicts = [{userid: 12, label: NAMES[1], grade: '80.00', token: 'abc'}];
+    await together({prefs: {autoadvance: false}, answers: {save_grade: ({replace}) => (replace ? answer() : answer({graded: false, gradetime: 0, refused: 'different', conflicts}))}});
+    type(grade(), '70');
+    submit();
+    await settle();
+    const [modal] = seen.modals;
+    assert.ok(modal.root.querySelector('.modal-body').textContent.includes(`${NAMES[1]}: 80.00`));
+    assert.equal(document.querySelector('img'), null, 'A name is text and never markup');
+    assert.equal(seen.toasts.length, 0);
+    assert.equal(button('save').disabled, true, 'The question is still open');
+    modal.press('save');
+    await settle();
+    assert.deepEqual(server.named('save_grade')[1].args.replace, [{userid: 12, token: 'abc'}]);
+    assert.equal(seen.toasts.length, 1);
+    assert.equal(draft(11), null);
+});
+
+for (const way of ['cancel', 'hide']) {
+    test(`the question about other grades closed with "${way}" saves nothing and gives the button back`, async() => {
+        const conflicts = [{userid: 12, label: NAMES[1], grade: '80.00', token: 'abc'}];
+        await together({answers: {save_grade: answer({graded: false, gradetime: 0, refused: 'different', conflicts})}});
+        type(grade(), '70');
+        submit();
+        await settle();
+        way === 'hide' ? seen.modals[0].hide() : seen.modals[0].press(way);
+        await settle();
+        assert.equal(server.named('save_grade').length, 1);
+        assert.equal(shown(), NAMES[0]);
+        assert.equal(region('saved').textContent, text('notsaved'));
+        assert.equal(button('save').disabled, false);
+        assert.equal(draft(11).grade, '70');
+        assert.ok(![...region('cohort').querySelectorAll('.badge')].some((badge) => badge.textContent === text('graded')));
+    });
+}
+
+test('a grade that changes while the question is open is asked about again, and the first answer still counts', async() => {
+    const one = {userid: 12, label: NAMES[1], grade: '80.00', token: 'a1'};
+    const two = {userid: 13, label: NAMES[2], grade: '30.00', token: 'b1'};
+    const replies = [answer({refused: 'different', conflicts: [one]}), answer({refused: 'different', conflicts: [two]}), answer()];
+    await together({answers: {save_grade: () => replies.shift()}});
+    submit();
+    await settle();
+    seen.modals[0].press('save');
+    await settle();
+    seen.modals[1].press('save');
+    await settle();
+    assert.deepEqual(server.named('save_grade')[2].args.replace, [{userid: 12, token: 'a1'}, {userid: 13, token: 'b1'}]);
+});
+
+test('a team that changed meanwhile is shown again before anything is saved', async() => {
+    const smaller = team({members: [member(11), member(13)]});
+    await together({answers: {save_grade: ({members}) => (members.length === 3 ? answer({refused: 'changed', gradetime: 0, team: smaller}) : answer({team: smaller}))}});
+    type(feedback(), 'Good.');
+    submit();
+    await settle();
+    assert.equal(seen.alerts[0].message, text('teamchanged'));
+    assert.equal(region('team').querySelectorAll('li').length, 2);
+    assert.equal(feedback().value, 'Good.');
+    submit();
+    await settle();
+    assert.deepEqual(server.named('save_grade')[1].args.members, [11, 13]);
+});
+
+test('names in the refusal of a locked grade are text', async() => {
+    await together({answers: {save_grade: () => {
+        throw refusal('error:teamlocked', `Locked for: ${NAMES[1]}.`);
+    }}});
+    submit();
+    await settle();
+    assert.equal(seen.alerts.length, 1);
+    assert.ok(!seen.alerts[0].message.includes('<img'));
+    assert.equal(button('save').disabled, false);
+});
+
+test('the choice for one person comes back with the unsaved work', async() => {
+    await together();
+    choose('one');
+    type(feedback(), 'Only for Lena.');
+    key(document.body, 'j');
+    await settle();
+    assert.equal(choice(), 'whole');
+    key(document.body, 'k');
+    await settle();
+    assert.equal(choice(), 'one');
+    submit();
+    await settle();
+    assert.equal('wholeteam' in server.named('save_grade')[0].args, false);
+});
+
+test('a member who is open when the team gets its grade shows it, and unsaved words stay', async() => {
+    const reply = held();
+    let saved = false;
+    await together({
+        work: () => ({team: team(), ...(saved ? {grade: 70, gradetime: 2000} : {})}),
+        answers: {save_grade: () => reply.promise},
+    });
+    type(grade(), '70');
+    submit();
+    key(document.body, 'j');
+    await settle();
+    assert.equal(shown(), NAMES[1]);
+    assert.equal(button('save').disabled, true, 'The grade of this member is on its way as well');
+    type(feedback(), 'Words for one');
+    saved = true;
+    reply.resolve(answer());
+    await settle();
+    assert.equal(shown(), NAMES[1]);
+    assert.equal(feedback().value, 'Words for one');
+    assert.equal(region('saved').textContent, text('draftoutdated'));
+    assert.equal(button('save').disabled, false);
+});
+
+test('keys do nothing in the workspace while a question is open', async() => {
+    await together();
+    const dialogue = document.createElement('div');
+    dialogue.setAttribute('role', 'dialog');
+    document.body.append(dialogue);
+    key(dialogue, 'j');
+    await settle();
+    assert.equal(shown(), NAMES[0]);
 });
