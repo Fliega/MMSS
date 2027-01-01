@@ -6,6 +6,11 @@
 -->
 # PulseBoard change log
 
+## 1.1.4 (2027-01-01)
+
+- The package contains the text of the GNU General Public License in the file `LICENSE`. It was only in the repository before.
+- The links in `README.md` to the pages on help, security and upgrading also work in an installed copy.
+
 ## 1.1.3 (2027-01-01)
 
 - When two requests failed at the same moment because the login had ended, one of them still reported an ended login after somebody

@@ -6,6 +6,11 @@
 -->
 # GradeFlow change log
 
+## 1.2.1 (2027-01-01)
+
+- The package contains the text of the GNU General Public License in the file `LICENSE`. It was only in the repository before.
+- The links in `README.md` to the pages on help, security and upgrading also work in an installed copy.
+
 ## 1.2.0 (2027-01-01)
 
 - In a team assignment, one grade can be saved for the whole team. The page lists the members beside the button, and the choice "Whole
