@@ -307,6 +307,9 @@ The tests use neither a network nor a model.
 - [ ] TP-415 Main pages at 390, 768, 1366 and 1920 pixels, light and dark: nothing is cut off, the browser console is empty.
 - [ ] TP-416 The same pages on Moodle 4.5 at 390 and 1366 pixels, beside those of Moodle 5.3. Grey texts are readable, badges have a colour,
   select boxes have a border, and no text for screen readers ("New snippet", "Section title", "Actions") is visible on the page.
+- [ ] TP-417 Build the package of each plugin, for CourseForge with `git archive -o courseforge.zip HEAD courseforge`. Each has its own
+  `LICENSE` with the full text of the GPL, and the links in its `README.md` open a page. Auto: the job "Package contents" of the
+  workflow.
 
 ## Real test
 

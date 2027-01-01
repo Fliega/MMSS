@@ -1,14 +1,14 @@
 # GradeFlow for Moodle
 
 A local plugin that provides a grading workspace for Moodle assignments, with submission and rubric side by side and full
-keyboard control. GradeFlow is part of the [Moodle Modular Studio Suite](../README.md).
+keyboard control. GradeFlow is part of the [Moodle Modular Studio Suite](https://github.com/Fliega/MMSS/blob/main/README.md).
 
 [![CI](https://github.com/Fliega/MMSS/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Fliega/MMSS/actions/workflows/ci.yml)
 ![Moodle 4.5 to 5.3](https://img.shields.io/badge/Moodle-4.5%20to%205.3-f98012)
-[![License: GPL v3 or later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](../LICENSE)
+[![License: GPL v3 or later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 
 [Features](#features) · [Compatibility](#compatibility) · [Installation](#installation) ·
-[Keyboard shortcuts](#keyboard-shortcuts) · [Changelog](CHANGES.md) · [Support](../SUPPORT.md)
+[Keyboard shortcuts](#keyboard-shortcuts) · [Changelog](CHANGES.md) · [Support](https://github.com/Fliega/MMSS/blob/main/SUPPORT.md)
 
 ![Grading workspace with a submission and the rubric side by side](docs/screenshots/workspace.svg)
 
@@ -30,7 +30,7 @@ behave as they do with the standard grader.
 - Submissions loaded ahead, two by default, including PDF files up to a memory limit
 - Drafts of unsaved grades and feedback in the browser
 - Private notes of the grader for a page of a submission
-- In team assignments, one grade for the whole team or for one person, see [the reference](../docs/reference.md#grades-for-teams)
+- In team assignments, one grade for the whole team or for one person, see [the reference](https://github.com/Fliega/MMSS/blob/main/docs/reference.md#grades-for-teams)
 
 ### Feedback
 
@@ -68,8 +68,8 @@ Feedback drafts require a text generation provider in the Moodle AI subsystem.
 
 ## Quality
 
-Number and size of the tests, and what was not tested: see [Quality](../README.md#quality) in the README of the suite and its
-[test plan](../docs/TEST_PLAN.md).
+Number and size of the tests, and what was not tested: see [Quality](https://github.com/Fliega/MMSS/blob/main/README.md#quality) in the README of the suite and its
+[test plan](https://github.com/Fliega/MMSS/blob/main/docs/TEST_PLAN.md).
 
 ## Installation
 
@@ -158,7 +158,7 @@ user and are not part of course backups.
   for mastery.
 - GradeFlow observes `\local_courseforge\event\blueprint_forged` and adds course snippets from the new rubrics.
 
-The event data is described in [UPGRADING.md](../UPGRADING.md).
+The event data is described in [UPGRADING.md](https://github.com/Fliega/MMSS/blob/main/UPGRADING.md).
 
 ## Known limitations
 
@@ -175,16 +175,16 @@ The event data is described in [UPGRADING.md](../UPGRADING.md).
 
 ## Roadmap
 
-Planned work is listed in the [roadmap of the suite](../ROADMAP.md).
+Planned work is listed in the [roadmap of the suite](https://github.com/Fliega/MMSS/blob/main/ROADMAP.md).
 
 ## Support and contributing
 
-- Questions, bug reports and feature requests: [SUPPORT.md](../SUPPORT.md)
-- Security problems: [SECURITY.md](../SECURITY.md)
-- Development and pull requests: [CONTRIBUTING.md](../CONTRIBUTING.md)
+- Questions, bug reports and feature requests: [SUPPORT.md](https://github.com/Fliega/MMSS/blob/main/SUPPORT.md)
+- Security problems: [SECURITY.md](https://github.com/Fliega/MMSS/blob/main/SECURITY.md)
+- Development and pull requests: [CONTRIBUTING.md](https://github.com/Fliega/MMSS/blob/main/CONTRIBUTING.md)
 - Version history: [CHANGES.md](CHANGES.md)
 
 ## License
 
-Copyright 2026 [Fliega](http://fliega.com). Licensed under the [GNU General Public License v3 or later](../LICENSE).
+Copyright 2026 [Fliega](http://fliega.com). Licensed under the [GNU General Public License v3 or later](LICENSE).
 Provided without warranty; use at your own risk.

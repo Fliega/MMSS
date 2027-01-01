@@ -1,14 +1,14 @@
 # CourseForge for Moodle
 
 A local plugin that turns teaching material into a course blueprint, which teachers review and edit before it is written
-into the course. CourseForge is part of the [Moodle Modular Studio Suite](../README.md).
+into the course. CourseForge is part of the [Moodle Modular Studio Suite](https://github.com/Fliega/MMSS/blob/main/README.md).
 
 [![CI](https://github.com/Fliega/MMSS/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Fliega/MMSS/actions/workflows/ci.yml)
 ![Moodle 4.5 to 5.3](https://img.shields.io/badge/Moodle-4.5%20to%205.3-f98012)
-[![License: GPL v3 or later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](../LICENSE)
+[![License: GPL v3 or later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 
 [Features](#features) · [Compatibility](#compatibility) · [Installation](#installation) ·
-[Security and privacy](#security-and-privacy) · [Changelog](CHANGES.md) · [Support](../SUPPORT.md)
+[Security and privacy](#security-and-privacy) · [Changelog](CHANGES.md) · [Support](https://github.com/Fliega/MMSS/blob/main/SUPPORT.md)
 
 ![Studio with a staged blueprint](docs/screenshots/studio.svg)
 
@@ -70,8 +70,8 @@ work, and the studio shows what is missing.
 
 ## Quality
 
-Number and size of the tests, and what was not tested: see [Quality](../README.md#quality) in the README of the suite and its
-[test plan](../docs/TEST_PLAN.md).
+Number and size of the tests, and what was not tested: see [Quality](https://github.com/Fliega/MMSS/blob/main/README.md#quality) in the README of the suite and its
+[test plan](https://github.com/Fliega/MMSS/blob/main/docs/TEST_PLAN.md).
 
 ## Installation
 
@@ -151,7 +151,7 @@ Course backups contain the blueprints of the course with their source documents.
 - GradeFlow uses it to fill the comment bank with the rubric level descriptions.
 - PulseBoard uses it to calculate the mastery of the course again.
 
-The event data is described in [UPGRADING.md](../UPGRADING.md).
+The event data is described in [UPGRADING.md](https://github.com/Fliega/MMSS/blob/main/UPGRADING.md).
 
 ## Known limitations
 
@@ -162,16 +162,16 @@ The event data is described in [UPGRADING.md](../UPGRADING.md).
 
 ## Roadmap
 
-Planned work is listed in the [roadmap of the suite](../ROADMAP.md).
+Planned work is listed in the [roadmap of the suite](https://github.com/Fliega/MMSS/blob/main/ROADMAP.md).
 
 ## Support and contributing
 
-- Questions, bug reports and feature requests: [SUPPORT.md](../SUPPORT.md)
-- Security problems: [SECURITY.md](../SECURITY.md)
-- Development and pull requests: [CONTRIBUTING.md](../CONTRIBUTING.md)
+- Questions, bug reports and feature requests: [SUPPORT.md](https://github.com/Fliega/MMSS/blob/main/SUPPORT.md)
+- Security problems: [SECURITY.md](https://github.com/Fliega/MMSS/blob/main/SECURITY.md)
+- Development and pull requests: [CONTRIBUTING.md](https://github.com/Fliega/MMSS/blob/main/CONTRIBUTING.md)
 - Version history: [CHANGES.md](CHANGES.md)
 
 ## License
 
-Copyright 2026 [Fliega](http://fliega.com). Licensed under the [GNU General Public License v3 or later](../LICENSE).
+Copyright 2026 [Fliega](http://fliega.com). Licensed under the [GNU General Public License v3 or later](LICENSE).
 Provided without warranty; use at your own risk.
