@@ -107,6 +107,24 @@ test('every module loads', async() => {
     (await load('studio')).init();
 });
 
+test('two requests that fail at the same moment after a new login both go through with the new key', async() => {
+    await open();
+    const {call} = await load('request');
+    const config = stubsOfMoodle('core/config');
+    const old = config.sesskey;
+    server.answers({
+        save_blueprint: () => {
+            if (config.sesskey === old) {
+                throw refusal('invalidsesskey');
+            }
+            return {done: true};
+        },
+        'page.php': 'M.cfg = {"sesskey":"fresh","userId":3}',
+    });
+    const ask = () => call('local_courseforge_save_blueprint', {});
+    assert.deepEqual(await Promise.all([ask(), ask()]), [{done: true}, {done: true}]);
+});
+
 test('what was typed is saved, and leaving the page before that asks first', async() => {
     await open();
     assert.equal(document.querySelector('img'), null, 'A title is text and never markup');

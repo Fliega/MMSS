@@ -6,6 +6,11 @@
 -->
 # CourseForge change log
 
+## 1.1.3 (2027-01-01)
+
+- When two requests failed at the same moment because the login had ended, one of them still reported an ended login after somebody
+  had logged in again.
+
 ## 1.1.2 (2027-01-01)
 
 - An ended login or a server that does not answer no longer opens the login page or blocks the studio. A message says what happened, and all

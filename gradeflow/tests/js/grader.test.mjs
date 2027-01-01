@@ -231,6 +231,24 @@ test('after a new login in another tab the grade is saved without a reload', asy
     assert.equal(shown(), NAMES[1]);
 });
 
+test('two requests that fail at the same moment after a new login both go through with the new key', async() => {
+    await open();
+    const {call} = await load('request');
+    const config = stubsOfMoodle('core/config');
+    const old = config.sesskey;
+    server.answers({
+        save_grade: () => {
+            if (config.sesskey === old) {
+                throw refusal('invalidsesskey');
+            }
+            return {done: true};
+        },
+        'page.php': 'M.cfg = {"sesskey":"fresh","userId":3}',
+    });
+    const ask = () => call('local_gradeflow_save_grade', {});
+    assert.deepEqual(await Promise.all([ask(), ask()]), [{done: true}, {done: true}]);
+});
+
 test('nothing is saved in the name of the next person at the same computer', async() => {
     await open({answers: {'page.php': 'M.cfg = {"sesskey":"fresh","userId":4}', save_grade: () => refusal('invalidsesskey')}});
     type(grade(), '50');

@@ -14,6 +14,8 @@
   grade or nobody does.
 - The calibration report counts a grade that a grader gave to several members of a team once, not once for each member.
 - With a rubric and "Reopened: automatically until pass", the event for PulseBoard had no grade when saving opened the next attempt.
+- When two requests failed at the same moment because the login had ended, one of them still reported an ended login after somebody
+  had logged in again.
 
 ## 1.1.1 (2027-01-01)
 

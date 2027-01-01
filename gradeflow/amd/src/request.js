@@ -91,14 +91,19 @@ const load = async(url, options, limit, read) => {
  * The key stands in every page. It is only taken over when the same person has logged in: at a shared computer, nothing may be
  * saved in the name of the next person.
  *
+ * @param {String} used Key of the request that has failed.
  * @returns {Promise<Boolean>} Whether there is a new key.
  */
-const renewKey = async() => {
+const renewKey = async(used) => {
+    if (Config.sesskey !== used) {
+        // Another request has failed at the same time and was quicker.
+        return true;
+    }
     try {
         const page = await load(window.location.href, {}, LIMIT, response => response.text());
         const key = page.match(/"sesskey":"(\w+)"/)?.[1];
         const user = page.match(/"userId":(\d+)/)?.[1];
-        if (!key || key === Config.sesskey || Number(user) !== Number(Config.userId)) {
+        if (!key || key === used || Number(user) !== Number(Config.userId)) {
             return false;
         }
         Config.sesskey = key;
@@ -143,13 +148,14 @@ const send = async(methodname, args, limit) => {
  * @returns {Promise}
  */
 export const call = async(methodname, args, limit = LIMIT) => {
+    const used = Config.sesskey;
     try {
         return await send(methodname, args, limit);
     } catch (e) {
         if (!SESSION.includes(e.errorcode)) {
             throw e;
         }
-        if (!await renewKey()) {
+        if (!await renewKey(used)) {
             throw failure('error:session', e.message);
         }
         return send(methodname, args, limit);

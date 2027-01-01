@@ -6,6 +6,11 @@
 -->
 # PulseBoard change log
 
+## 1.1.3 (2027-01-01)
+
+- When two requests failed at the same moment because the login had ended, one of them still reported an ended login after somebody
+  had logged in again.
+
 ## 1.1.2 (2027-01-01)
 
 - In separate groups, a group without participation, which only exists for messages, opened the figures of its members to a tutor.
